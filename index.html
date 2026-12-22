@@ -1,0 +1,51 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>비 오는 숲길 랠리 | 브라우저에서 직접 몰기</title>
+<meta name="description" content="three.js로 만든 랠리 시뮬레이터입니다. 키보드나 게임패드로 비 오는 숲길을 달립니다. Drive a rainy forest rally stage in your browser.">
+<link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;background:#0a0d0f;overflow:hidden;font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:#e6ecee}canvas{display:block}
+#load{position:fixed;inset:0;overflow:auto;background:linear-gradient(#0a0d0fb0,#0a0d0ff2),url(media/cover.jpg) center/cover}
+#card{box-sizing:border-box;max-width:560px;min-height:100%;margin:auto;padding:32px 22px;display:flex;flex-direction:column;justify-content:center;word-break:keep-all}
+h1{font-size:30px;margin:0 0 10px;letter-spacing:-.02em}p{margin:0 0 14px;line-height:1.65;font-size:16px;color:#c9d3d6}a{color:#ffb27d}
+label{font-size:15px;color:#c9d3d6}select{font:inherit;color:#e6ecee;background:#1b2226;border:1px solid #4a575d;border-radius:6px;padding:8px 10px;margin-left:8px}
+button{font:600 18px/1 inherit;font-family:inherit;color:#fff;background:#c94a00;border:0;border-radius:6px;padding:16px 26px;margin:18px 0 10px;cursor:pointer;align-self:flex-start}button:hover{background:#dc5a0c}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ffb27d;outline-offset:2px}
+#bar{height:6px;border-radius:3px;background:#2b3439;overflow:hidden;margin:22px 0 10px}#bar i{display:block;height:100%;width:0;background:#ff7a2b}video{width:100%;border-radius:6px;margin:6px 0 14px}.keys{font-size:15px}.keys b{color:#ffc64a}.small{font-size:14px}[hidden]{display:none!important}
+#help,#note{position:fixed;left:50%;transform:translateX(-50%);background:#0a0f12cc;border-radius:8px;transition:opacity .5s;pointer-events:none;text-align:center;visibility:hidden}.on #help,.on #note{visibility:visible}
+#help{bottom:22px;padding:12px 20px;font-size:15px;line-height:1.75;width:max-content;max-width:92vw;box-sizing:border-box}#help b{color:#ffc64a}#note{top:22px;padding:8px 18px;font-size:16px}.off{opacity:0}
+</style></head><body>
+<div id="load"><div id="card">
+<h1 data-en="Rainy forest rally">비 오는 숲길 랠리</h1>
+<p data-en="Drive it with a keyboard or a gamepad. The first load downloads about 26 MB.">키보드나 게임패드로 모는 랠리 시뮬레이터입니다. 처음 열 때 약 26MB를 내려받습니다.</p>
+<p class="small" data-en="The original files were about 110 MB, so I shrank them for the web. The picture can look less sharp than in the original.">원본이 약 110MB라 웹에 맞게 줄였습니다. 화면이 원본보다 덜 선명할 수 있습니다.</p>
+<div id="pc">
+<p class="keys" data-en="<b>↑</b> throttle &nbsp; <b>↓</b> brake, reverse &nbsp; <b>← →</b> steer &nbsp; <b>Space</b> handbrake<br><b>C</b> camera &nbsp; <b>P</b> autopilot &nbsp; <b>R</b> back to the road &nbsp; <b>Q</b> quality &nbsp; <b>M</b> sound"><b>↑</b> 가속 &nbsp; <b>↓</b> 브레이크, 후진 &nbsp; <b>← →</b> 핸들 &nbsp; <b>스페이스</b> 핸드브레이크<br><b>C</b> 시점 &nbsp; <b>P</b> 자동 주행 &nbsp; <b>R</b> 도로로 복귀 &nbsp; <b>Q</b> 화질 &nbsp; <b>M</b> 소리</p>
+<label><span data-en="Quality">화질</span><select id="q"><option value="" data-en="Automatic">자동</option><option value="0" data-en="Low">낮음</option><option value="1" data-en="Medium">보통</option><option value="2" data-en="High">높음</option><option value="3" data-en="Highest">최고</option></select></label><br>
+<button id="go" data-en="Download and drive">내려받고 출발</button>
+<p class="small" data-en="It needs a computer with a graphics card. On automatic, quality drops when the frame rate is low.">그래픽카드가 있는 컴퓨터를 권합니다. 자동으로 두면 느릴 때 화질을 스스로 낮춥니다.</p></div>
+<div id="wait" hidden><div id="bar"><i></i></div><p id="msg" role="status"></p></div>
+<div id="phone" hidden><p data-en="It cannot be driven on a phone or tablet. This is a recording of the full-size version; open this page on a computer to drive.">휴대폰과 태블릿에서는 몰 수 없습니다. 아래는 줄이기 전 버전의 주행 녹화입니다. 직접 몰려면 컴퓨터에서 이 주소를 열어 주세요.</p><video src="media/drive.mp4" poster="media/cover.jpg" controls muted loop playsinline preload="none"></video></div>
+<p class="small"><a id="sw" href="?lang=en">English</a></p>
+</div></div>
+<div id="note" class="off" role="status"></div>
+<div id="help" data-en="<b>↑</b> throttle &nbsp; <b>↓</b> brake, reverse &nbsp; <b>← →</b> steer &nbsp; <b>Space</b> handbrake<br><b>C</b> or <b>1-5</b> camera &nbsp; <b>P</b> autopilot &nbsp; <b>R</b> back to the road &nbsp; <b>Q</b> quality &nbsp; <b>M</b> sound &nbsp; <b>H</b> help"><b>↑</b> 가속 &nbsp; <b>↓</b> 브레이크, 후진 &nbsp; <b>← →</b> 핸들 &nbsp; <b>스페이스</b> 핸드브레이크<br><b>C</b> 또는 <b>1-5</b> 시점 &nbsp; <b>P</b> 자동 주행 &nbsp; <b>R</b> 도로로 복귀 &nbsp; <b>Q</b> 화질 &nbsp; <b>M</b> 소리 &nbsp; <b>H</b> 도움말</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), qs = new URLSearchParams(location.search), en = (qs.get('lang') || (/^ko/i.test(navigator.language) ? 'ko' : 'en')) === 'en';
+  if (en) {
+    document.documentElement.lang = 'en'; document.title = 'Rainy forest rally | drive it in your browser'; for (const e of document.querySelectorAll('[data-en]')) e.innerHTML = e.dataset.en; $('sw').textContent = '한국어'; $('sw').href = '?lang=ko';
+    const M = { '직접 운전 중 · P 자동 주행': 'You are driving · P for autopilot', '자동 주행': 'Autopilot', '직접 운전 중': 'You are driving', '소리 끔': 'Sound off', '소리 켬': 'Sound on', '컨트롤러 연결됨': 'Controller connected', '운전석 뒤': 'Behind the driver', '운전자 눈': "Driver's eyes", '바깥': 'Outside', '구조': 'Structure', '앞유리 빗방울': 'Windscreen drops' }, L = { '낮음': 'low', '보통': 'medium', '높음': 'high', '최고': 'highest', 'RTX': 'RTX' };
+    window.__tr = s => { const q = Object.keys(L).find(k => s.includes(k)); return M[s] || (s.startsWith('화질') && q ? 'Quality ' + L[q] : s); };
+  }
+  const say = (ko, e) => { $('msg').textContent = en ? e : ko; };
+  let started = false; const fail = m => { if (!started || window.__ready) return; $('wait').hidden = false; say('시작하지 못했습니다. 최신 크롬이나 엣지에서 다시 열어 주세요. (' + m + ')', 'It could not start. Please try a current Chrome or Edge. (' + m + ')'); };
+  addEventListener('error', e => fail(e.message)); addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message || e.reason));
+  if (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches) { $('pc').hidden = true; $('phone').hidden = false; return; }
+  $('go').onclick = () => {
+    if (started) return; started = true; $('pc').hidden = true; $('wait').hidden = false; say('내려받는 중', 'Downloading');
+    if (!document.createElement('canvas').getContext('webgl2') || !('DecompressionStream' in window)) return fail('WebGL 2');
+    if ($('q').value) { qs.set('q', $('q').value); history.replaceState(null, '', '?' + qs); }
+    window.__progress = p => { document.querySelector('#bar i').style.width = p * 100 + '%'; if (p < 1) say('내려받는 중 ' + Math.round(p * 100) + '%', 'Downloading ' + Math.round(p * 100) + '%'); else say('숲을 만드는 중입니다. 컴퓨터에 따라 수십 초 걸릴 수 있습니다.', 'Building the forest. This can take a while on slower computers.'); };
+    import('./game.js').then(() => document.body.classList.add('on'), e => fail(e.message));
+  };
+})();
+</script></body></html>
