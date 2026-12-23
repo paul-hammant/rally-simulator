@@ -39,3 +39,9 @@ The optional `node test.cjs` compares the binary trace written by `build/check` 
 OpenGL uses dedicated GLSL programs for the road, foliage and cockpit. `RALLY_SHADERS=0` selects the standard ae3d materials. Vulkan also uses those materials and the static driver pose. `RALLY_VIEW=1` selects the camera closest to the repository cover. Shadows start off and Q toggles them. The forest cards themselves do not cast shadows. The rain volume is concentrated near the camera to reduce particle work.
 
 See [GAPS.md](../GAPS.md) for dependency issues and [PROGRESS.md](PROGRESS.md) for remaining work.
+
+## Repeatable cockpit measurement
+
+Run `RALLY_BENCH=1 ./build/rally` from this directory with the window in the foreground. Each pass starts the car at the same point, advances four fixed ticks per rendered frame, discards the first 30 frames and times the next 60. The five passes show the full cockpit, remove only the glass overlay, remove only the driver body, remove only the five interior meshes, then repeat the full scene. The game exits after the last sample. This is a rendering test. Use `RALLY_PROFILE=1` separately to measure wall-clock simulation rate.
+
+Compare both full runs before attributing a difference to a particular effect. Vsync can hide improvements at the refresh limit. Glass CPU time includes projection and HUD submission, excluding the GPU work.

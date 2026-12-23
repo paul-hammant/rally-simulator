@@ -1,0 +1,46 @@
+// Repeat the same first 1.5 seconds of autopilot for each rendering variant.
+// Time consecutive frame starts so present and GPU backpressure are included.
+import ae3d.platform
+
+const FULL = 0
+const NO_GLASS = 1
+const NO_DRIVER = 2
+const NO_INTERIOR = 3
+const WARMUP = 30
+const SAMPLE = 60
+const TOTAL = WARMUP+SAMPLE
+
+struct Trial {
+    frame: int
+    variant: int
+    started: float
+    glass_ms: float
+    runs: int
+}
+
+variant_name(n: int) -> string {
+    if n == NO_GLASS { return "no-glass" }
+    if n == NO_DRIVER { return "no-driver" }
+    if n == NO_INTERIOR { return "no-interior" }
+    return "full"
+}
+
+begin(b: *Trial, now: float) -> bool {
+    if b.frame == TOTAL {
+        ms = (now-b.started)*1000.0/SAMPLE as float
+        println("bench ${variant_name(b.variant)}: ${ms} ms/frame, ${1000.0/ms} FPS, ${b.glass_ms/SAMPLE as float} ms glass CPU/frame")
+        b.frame = 0
+        b.runs = b.runs+1
+        b.variant = b.runs%4
+    }
+    if b.frame == WARMUP {
+        b.started = now
+        b.glass_ms = 0.0
+    }
+    b.frame = b.frame+1
+    return b.frame == 1
+}
+
+glass(b: *Trial, start: float) {
+    if b.frame > WARMUP { b.glass_ms = b.glass_ms+(platform.time()-start)*1000.0 }
+}
