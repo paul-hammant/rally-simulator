@@ -1,0 +1,171 @@
+// The procedural road, shared by the asset baker and the running car.
+// Coordinates in metres. Positive lateral offsets point to the right.
+extern sin(x: float) -> float
+extern cos(x: float) -> float
+extern hypot(x: float, y: float) -> float
+extern atan2(y: float, x: float) -> float
+extern floor(x: float) -> float
+extern fabs(x: float) -> float
+extern fmin(x: float, y: float) -> float
+extern fmax(x: float, y: float) -> float
+
+const TAU = 6.283185307179586
+const HALF = 2.75
+const SEARCH: int[3] = [8,3,1]
+
+struct Track {
+    n: int
+    length: float
+    ds: float
+    x: float[2048]
+    y: float[2048]
+    z: float[2048]
+    tx: float[2048]
+    tz: float[2048]
+    k: float[2048]
+    // Linked buckets of trunk discs in 10 m cells. Zero ends each chain.
+    first: int[10000]
+    next: int[8193]
+    tree_x: float[8193]
+    tree_z: float[8193]
+    radius: float[8193]
+    trees: int
+}
+
+struct Curve {
+    x: float[6001]
+    z: float[6001]
+    distance: float[6001]
+}
+
+struct Projection {
+    index: int
+    lat: float
+    height: float
+    s: float
+}
+
+clamp(x: float, lo: float, hi: float) -> float { return fmin(hi,fmax(lo,x)) }
+mix(a: float, b: float, t: float) -> float { return a+(b-a)*t }
+ease(x: float) -> float { return x*x*(3.0-2.0*x) }
+smooth(a: float, b: float, x: float) -> float { return ease(clamp((x-a)/(b-a),0.0,1.0)) }
+
+heading(t: *Track, i: int) -> float { return atan2(-t.tx[i],-t.tz[i]) }
+
+generate(t: *Track) {
+    raw = Curve {}
+    for i in 0..6001 {
+        a = (i%6000) as float / 6000.0 * TAU
+        radius = 232.0+52.0*sin(2.0*a+0.4)+36.0*sin(3.0*a+1.1)+18.0*sin(5.0*a+1.9)+5.0*sin(9.0*a+0.3)
+        raw.x[i] = cos(a)*radius
+        raw.z[i] = sin(a)*radius
+        if i > 0 {
+            raw.distance[i] = raw.distance[i-1]+hypot(raw.x[i]-raw.x[i-1],raw.z[i]-raw.z[i-1])
+        }
+    }
+    t.length = raw.distance[6000]
+    n = (t.length+0.5) as int
+    t.n = n
+    t.ds = t.length/n as float
+    j = 0
+    for i in 0..n {
+        s = i as float*t.ds
+        while raw.distance[j+1] < s { j = j+1 }
+        f = (s-raw.distance[j])/(raw.distance[j+1]-raw.distance[j])
+        t.x[i] = mix(raw.x[j],raw.x[j+1],f)
+        t.z[i] = mix(raw.z[j],raw.z[j+1],f)
+        u = s/t.length*TAU
+        t.y[i] = 6.0*sin(u+0.5)+3.4*sin(3.0*u+2.0)+1.5*sin(7.0*u)+0.55*sin(19.0*u+1.0)+0.16*sin(43.0*u)
+    }
+    for i in 0..n {
+        a = (i+n-1)%n
+        b = (i+1)%n
+        dx = t.x[b]-t.x[a]
+        dz = t.z[b]-t.z[a]
+        len = hypot(dx,dz)
+        t.tx[i] = dx/len
+        t.tz[i] = dz/len
+    }
+    for i in 0..n {
+        d = heading(t,(i+3)%n)-heading(t,(i+n-3)%n)
+        t.k[i] = atan2(sin(d),cos(d))/(6.0*t.ds)
+    }
+}
+
+distance2(t: *Track, i: int, x: float, z: float) -> float {
+    dx = t.x[i]-x
+    dz = t.z[i]-z
+    return dx*dx+dz*dz
+}
+
+project(t: *Track, x: float, z: float, hint: int) -> Projection {
+    i = hint
+    best = distance2(t,i,x,z)
+    for level in 0..3 {
+        stride = SEARCH[level]
+        for attempt in 0..60 {
+            ahead = (i+stride)%t.n
+            behind = (i+t.n-stride)%t.n
+            a = distance2(t,ahead,x,z)
+            b = distance2(t,behind,x,z)
+            if a < best && a <= b { i = ahead best = a }
+            else if b < best { i = behind best = b }
+            else { break }
+        }
+    }
+    f = ((x-t.x[i])*t.tx[i]+(z-t.z[i])*t.tz[i])/t.ds
+    if f < 0.0 { i = (i+t.n-1)%t.n f = f+1.0 }
+    f = clamp(f,0.0,1.0)
+    j = (i+1)%t.n
+    lat = (x-mix(t.x[i],t.x[j],f))*(-t.tz[i])+(z-mix(t.z[i],t.z[j],f))*t.tx[i]
+    return Projection { index:i, lat:lat, height:mix(t.y[i],t.y[j],f), s:(i as float+f)*t.ds }
+}
+
+// Match Math.imul and unsigned right shifts without signed 32-bit overflow.
+hash2(x: int, y: int) -> float {
+    mask = 4294967295 as long
+    n = (x as long*374761393+y as long*668265263) & mask
+    n = ((n ^ (n >> 13))*1274126177) & mask
+    return (n ^ (n >> 16)) as float/4294967296.0
+}
+
+noise(x: float, y: float) -> float {
+    i = floor(x) as int
+    j = floor(y) as int
+    a = ease(x-i as float)
+    b = ease(y-j as float)
+    return mix(mix(hash2(i,j),hash2(i+1,j),a),mix(hash2(i,j+1),hash2(i+1,j+1),a),b)
+}
+
+ground(t: *Track, x: float, z: float, hint: int) -> float {
+    p = project(t,x,z,hint)
+    d = p.lat
+    a = fabs(d)
+    s = p.s
+    h = -0.018*fmin(a,HALF)
+    h = h+0.03*(noise(s/5.5,d/2.2+40.0)-0.5)+0.012*(noise(s/1.3,d/0.8+9.0)-0.5)
+    if a > HALF {
+        h = h-0.38*smooth(HALF,4.3,a)+0.55*smooth(4.4,7.5,a)+0.10*(noise(s/1.1,d/1.1)-0.5)*smooth(HALF,3.6,a)
+    }
+    road = p.height+h
+    if a <= 6.0 { return road }
+    hill = 9.0*(noise(x/95.0+7.0,z/95.0+3.0)-0.5)+5.0*(noise(x/38.0,z/38.0+11.0)-0.5)+1.1*(noise(x/9.0,z/9.0)-0.5)
+    return mix(road,road*0.55+hill,smooth(6.0,42.0,a))
+}
+
+cell(x: float, z: float) -> int {
+    col = clamp(floor(x/10.0)+50.0,1.0,98.0) as int
+    row = clamp(floor(z/10.0)+50.0,1.0,98.0) as int
+    return row*100+col
+}
+
+tree(t: *Track, x: float, z: float, radius: float) {
+    id = t.trees+1
+    t.trees = id
+    bucket = cell(x,z)
+    t.next[id] = t.first[bucket]
+    t.first[bucket] = id
+    t.tree_x[id] = x
+    t.tree_z[id] = z
+    t.radius[id] = radius
+}
