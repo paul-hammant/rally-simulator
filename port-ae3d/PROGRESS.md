@@ -1,0 +1,28 @@
+# Native port progress
+
+## Baseline
+
+The first playable version used a Node launcher and one synchronous request per rendered frame. The old 100 ms cap lost simulation time below 10 FPS. Historical captures are preserved separately from the smoke tests.
+
+[First live virgl capture](shots/early-virgl.jpg) · [Chase](shots/early-chase.png) · [Cabin](shots/early-cabin.png)
+
+## Native migration
+
+[Native cabin](shots/native-cabin.png) · [Native chase](shots/native-chase.png)
+
+- Track, surface sampling, vehicle, four suspension corners, gearbox, tyres, autopilot, steering and lap timing run in Aether.
+- The build and runtime no longer depend on Node. The original browser game remains intact as a regression reference.
+- The original compact driver, cabin and plant assets feed the offline converter. The OpenGL driver uses the original skin weights, a two-link arm pose and moving gloves. The native scene includes dashboard instruments, projected rain, a wiper and GPU foliage.
+- The native trace matched 18,705 JavaScript samples within 0.00001 absolute error. This comparison covers 150 seconds of autopilot and four manual scenarios, including reverse and handbraking. A separate check of 1,661 exact segment boundaries found a maximum height difference of 3.90 mm.
+
+## Still open
+
+- Match [the reference cover](../media/cover.jpg) more closely. The cockpit instruments, foliage density, car shell, spray and lighting differ. The OpenGL wet film approximates reflected sky. Droplets are projected vector shapes without scene refraction.
+- Sustain 30 FPS on virgl, with 60 FPS as the longer-term target. A brief fast sample does not establish sustained performance. Check the cabin and chase camera separately.
+- Align the Vulkan material and animation path with OpenGL. Add the original cutaway studio, gamepad support and more complete audio.
+
+## Verification on Debian x86-64
+
+The optimized OpenGL build ran two 110-frame trials on Mesa virgl (Intel ADL GT2) at the default 960×540 window size. The one-second reports showed 47 and 60 FPS in chase and 14–20 FPS in the cabin. Simulation throughput was 239–240 ticks/s, with under 0.07 ms per frame spent advancing physics. These are short runs. The cabin remains below target.
+
+All five OpenGL views produced captures under Xvfb. The software Vulkan driver rendered the driver view, with visible noise in the dark cabin. A separate native manual-control run under Xvfb switched from autopilot to manual, changed camera and displayed help. A trace of execve and socketpair recorded only the game launch.

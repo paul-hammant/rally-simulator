@@ -1,0 +1,41 @@
+# Rally on ae3d
+
+## Running the game
+
+Build with `./build.sh` from this directory, then run `./build/rally`. For development, `./build.sh --quick` compiles the game without optimization. A sibling ae3d checkout with aephysics initialized is required at build time. See the [root README](../README.md) for prerequisites and controls.
+
+The Linux x86-64 executable locates its resources relative to `/proc/self/exe`. Copy the following together when moving a build.
+
+- `build/rally` contains application code, the vehicle model and ae3d.
+- `build/art/` contains converted images and meshes.
+- `build/resources/` contains the HUD font and its licence.
+
+The program links against system libraries including GLFW, libc and libm. Use `ldd build/rally` to inspect the exact dependencies. The game has no interpreter, helper process or physics socket. See [asset licences](../ASSETS.md) before redistributing any data.
+
+## Code map
+
+| Area | Implementation |
+|---|---|
+| Scene, cameras, input, instrumentation, HUD and sound | [src/main.ae](src/main.ae) |
+| Centre line, curvature, noise, road projection, height and trunk grid | [stage](src/stage/module.ae) |
+| Throttle, automatic gearbox, springs, tyres, collision response and autopilot | [drive](src/drive/module.ae) |
+| Procedural road and forest meshes, signs, OpenGL road and leaf shaders | [forest](src/forest/module.ae) |
+| OpenGL driver pose and cockpit lighting | [cockpit](src/cockpit/module.ae) |
+| Offline geometry decoder, mesh simplification, tree and shrub projections | [tools/art.py](tools/art.py) |
+| Offline coupe bodywork, livery, rim and wheel meshes | [tools/coupe.py](tools/coupe.py) |
+
+The Aether scene, vector HUD and synthesizer use trailing blocks. Road sections use the mesh API directly, one batch per material per 96 m. Each section has its own bounds for frustum culling. Tree collisions use the same placement as the visible trunks.
+
+## Timing and tests
+
+`RALLY_PROFILE=1 ./build/rally` reports FPS, physics ticks per second and time spent advancing the simulation per frame. Aether accumulates elapsed monotonic time in fractions of a 240 Hz tick. At 8 FPS a frame advances 30 ticks. This is a single-threaded fixed-step simulation. Input is sampled once per frame. A pause advances no ticks, and a gap longer than two seconds falls back to the engine delta to avoid simulating a long suspend.
+
+The build runs [native checks](src/check.ae). Run `./smoke.sh` on a desktop or `xvfb-run -a ./smoke.sh` on a virtual display for five camera captures. Each bounded run must create a fresh PNG. For software Vulkan on Debian with Mesa, select the installed lavapipe driver explicitly if Xvfb lacks DRI3.
+
+The optional `node test.cjs` compares the binary trace written by `build/check` with the original game.js physics. It tests every centre-line sample, surface heights, two autopilot laps and manual runs. Height probes include points 25 cm along each tangent and points directly on segment boundaries. A last-bit change on the boundary can select the adjacent tangent, so the boundary checks report their own error in millimetres and enforce a 4 mm tolerance. The native collision test supplies its own trunk because the browser's headless physics fixture has no scenery.
+
+## Rendering options
+
+OpenGL uses dedicated GLSL programs for the road, foliage and cockpit. `RALLY_SHADERS=0` selects the standard ae3d materials. Vulkan also uses those materials and the static driver pose. `RALLY_VIEW=1` selects the camera closest to the repository cover. Shadows start off and Q toggles them. The forest cards themselves do not cast shadows. The rain volume is concentrated near the camera to reduce particle work.
+
+See [GAPS.md](../GAPS.md) for dependency issues and [PROGRESS.md](PROGRESS.md) for remaining work.
