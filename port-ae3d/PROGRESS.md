@@ -23,6 +23,14 @@ The first playable version used a Node launcher and one synchronous request per 
 
 ## Verification on Debian x86-64
 
-The optimized OpenGL build ran two 110-frame trials on Mesa virgl (Intel ADL GT2) at the default 960×540 window size. The one-second reports showed 47 and 60 FPS in chase and 14–20 FPS in the cabin. Simulation throughput was 239–240 ticks/s, with under 0.07 ms per frame spent advancing physics. These are short runs. The cabin remains below target.
+The optimized OpenGL build ran two 110-frame trials on Mesa virgl (Intel ADL GT2) at the default 960×540 window size. The one-second reports showed 47 and 60 FPS in chase and 14–20 FPS in the cabin. Simulation throughput was 239–240 ticks/s, with under 0.07 ms per frame spent advancing physics. These are short runs. The cabin fell below target in those trials.
 
 All five OpenGL views produced captures under Xvfb. The software Vulkan driver rendered the driver view, with visible noise in the dark cabin. A separate native manual-control run under Xvfb switched from autopilot to manual, changed camera and displayed help. A trace of execve and socketpair recorded only the game launch.
+
+## Live cockpit instruments
+
+[Over the shoulder on virgl](shots/live-cabin.png) · [Driver view on llvmpipe](shots/live-driver.png)
+
+The steering column carries an emissive display with gear, speed, RPM rounded to hundreds and ten shift lights. View 2 shows the entire display. The driver's glove can obscure the right edge in view 1. The driver and windscreen cameras share the lower aim point. Native tests cover rain clearing through both blade reversals.
+
+On the same virgl desktop at 960×540, the optimized cockpit replay measured 60.4 and 60.0 FPS in its two full passes. A separate 900-frame wall-clock run in view 1 reported 9 FPS in the first second and 48–61 FPS thereafter, with 239–241 physics ticks/s throughout. The five-camera Xvfb smoke test ran concurrently. Startup and longer drives still need profiling. These measurements do not isolate a single cause for the earlier slow frames.
