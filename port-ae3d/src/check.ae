@@ -1,0 +1,85 @@
+// Headless native tests. Write unrounded samples for optional comparison
+// against the original browser implementation.
+import drive
+import stage
+extern fopen(path: string, mode: string) -> ptr
+extern fclose(file: ptr) -> int
+extern fwrite(data: ptr, size: long, count: long, file: ptr) -> long
+extern fabs(x: float) -> float
+extern exit(status: int)
+
+check(ok: bool, label: string) {
+    if !ok { println("FAIL ${label}") exit(1) }
+}
+
+sample(f: ptr, value: float) {
+    copy = value
+    check(fwrite(&copy,8,1,f) == 1,"writing trace")
+}
+
+main() {
+    f = fopen("build/reference.bin","wb")
+    check(f != null,"opening trace")
+    t = Track {}
+    stage.generate(&t)
+    check(t.n == 1661,"course length")
+    for i in 0..t.n {
+        d = (i%50-25) as float*0.5
+        sample(f,t.x[i])
+        sample(f,t.y[i])
+        sample(f,t.z[i])
+        sample(f,t.k[i])
+        // At a boundary a last-bit change can select the adjacent tangent.
+        sample(f,stage.ground(&t,t.x[i]-t.tz[i]*d,t.z[i]+t.tx[i]*d,i))
+        sample(f,stage.ground(&t,t.x[i]-t.tz[i]*d+0.25*t.tx[i],t.z[i]+t.tx[i]*d+0.25*t.tz[i],i))
+    }
+    sim = Simulation {}
+    drive.reset(&sim,&t,0)
+    laps = 0
+    for frame in 0..1200 {
+        n = drive.advance(&sim,&t,0.125,Controls {},true)
+        check(n == 30,"8 FPS must still give 240 Hz")
+        c = &sim.car
+        if c.lap < 0.125 && c.last_lap > 0.0 { laps = laps+1 }
+        check(fabs(c.lat) < 3.6,"pilot road offset")
+        sample(f,c.x)
+        sample(f,c.z)
+        sample(f,c.vx)
+        sample(f,c.y)
+        sample(f,c.pitch)
+        sample(f,c.roll)
+        sample(f,c.rpm)
+        sample(f,c.last_lap)
+    }
+    check(laps == 2,"autopilot laps")
+    check(drive.advance(&sim,&t,0.0,Controls {},true) == 0,"pause")
+    drive.reset(&sim,&t,0)
+    ticks = 0
+    for i in 0..144 { ticks = ticks+drive.advance(&sim,&t,1.0/144.0,Controls { throttle:1.0 },false) }
+    check(ticks == 240 && sim.car.vx > 3.0,"fractional frame steps")
+    for test in 0..4 {
+        drive.reset(&sim,&t,0)
+        sim.car.vx = 17.0
+        u = Controls { steer:0.7, throttle:0.3, handbrake:test == 1 }
+        if test == 2 { u = Controls { brake:1.0 } }
+        if test == 3 { u = Controls { steer:-0.7, throttle:0.3 } }
+        for j in 0..960 {
+            drive.step(&t,&sim.car,u)
+            if j%24 == 0 {
+                sample(f,sim.car.vx)
+                sample(f,sim.car.vy)
+                sample(f,sim.car.yaw_rate)
+                sample(f,sim.car.pitch)
+                sample(f,sim.car.roll)
+            }
+        }
+        if test == 2 { check(sim.car.vx < 0.0,"braking into reverse") }
+    }
+    // Trunk and car lie on opposite sides of a bucket boundary.
+    stage.tree(&t,10.2,0.0,0.2)
+    sim.car = Vehicle { x:9.3, vx:10.0 }
+    drive.collide(&t,&sim.car,1.0,0.0)
+    check(fabs(sim.car.x-9.0) < 0.00001 && fabs(sim.car.vx+2.0) < 0.00001,"tree impulse")
+    check(fclose(f) == 0,"closing trace")
+    println("Native checks passed: 240 Hz at 8 and 144 FPS, two laps, pause, reverse")
+}
