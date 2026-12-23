@@ -1,0 +1,14 @@
+[package]
+name = "rally"
+description = "Rally on ae3d"
+
+[dependencies]
+"github.com/aether-lang-dev/ae3d" = "0.1.0"
+"github.com/aether-lang-dev/aephysics" = "0.1.0"
+
+[patch]
+"github.com/aether-lang-dev/ae3d" = "../../ae3d"
+"github.com/aether-lang-dev/aephysics" = "build/aephysics"
+
+[build]
+cflags = "-ffp-contract=off"
