@@ -181,7 +181,7 @@ update(state: ptr, go: *GameObject, delta: float) {
 
     cam = engine.camera(e)
     eye = core.vec3(-0.385,1.195,0.035)
-    aim = core.vec3(-0.36,1.04,-8.0)
+    aim = core.vec3(-0.36,-0.02,-8.0)
     fov = 60.0
     if r.view == 1 {
         eye = core.vec3(0.1,1.205,0.525)
