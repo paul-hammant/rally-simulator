@@ -1,0 +1,94 @@
+// Lightweight GL cockpit lighting. The driver uses the original shoulder,
+// elbow and wrist rest positions and the skin weights baked by tools/art.py.
+import ae3d.core
+
+const VERTEX = <<GLSL
+#version 410 core
+layout(location=0) in vec3 position;
+layout(location=1) in vec2 uv;
+layout(location=2) in vec3 normal;
+uniform mat4 viewProjection;
+uniform mat4 model;
+uniform int kind;
+uniform float steerAngle;
+out vec2 tex;
+out vec3 light;
+out float shine;
+uniform vec3 viewPos;
+
+// Rotate a vector by the shortest turn from a to b.
+vec3 alignBone(vec3 v,vec3 a,vec3 b){
+    a=normalize(a);
+    b=normalize(b);
+    vec3 axis=cross(a,b);
+    return v+cross(axis,v)+cross(axis,cross(axis,v))/max(0.001,1.+dot(a,b));
+}
+vec3 driver(vec3 p){
+    vec2 code=floor(uv);
+    if(code.x>=512.){
+        float yaw=clamp(steerAngle*.25,-.45,.45)-.06;
+        vec2 neck=vec2(-.385,.22);
+        vec2 d=p.xz-neck;
+        vec2 moved=mat2(cos(yaw),-sin(yaw),sin(yaw),cos(yaw))*d;
+        p.xz=mix(p.xz,neck+moved,code.y/255.);
+        return p;
+    }
+    bool right=code.x>=256.;
+    float arm=mod(code.x,256.)/255.;
+    if(arm==0.) return p;
+    float fore=min(arm,code.y/255.);
+    float side=right?1.:-1.;
+    vec3 s=vec3(right?-.18:-.59,.945,.225);
+    vec3 e=right?vec3(-.14427,.83229,.00149):vec3(-.62070,.84007,-.003);
+    vec3 w=right?vec3(-.20923,.92941,-.27482):vec3(-.55353,.93929,-.27804);
+    float a=(right?.35:2.72159)+steerAngle;
+    vec3 grip=vec3(.17975,-.02356*side,.07884);
+    grip.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*grip.xy;
+    grip.yz=mat2(cos(-.36),sin(-.36),-sin(-.36),cos(-.36))*grip.yz;
+    vec3 wrist=vec3(-.385,.865,-.335)+grip;
+    vec3 dir=normalize(wrist-s);
+    float d=min(length(wrist-s),.549);
+    float along=(.25286*.25286-.3*.3+d*d)/(2.*d);
+    vec3 pole=vec3(side*.42,-.91,0.);
+    vec3 elbow=s+dir*along+normalize(pole-dir*dot(pole,dir))*sqrt(max(0.,.25286*.25286-along*along));
+    vec3 upper=s+alignBone(p-s,e-s,elbow-s);
+    vec3 lower=elbow+alignBone(p-e,w-e,wrist-elbow);
+    return p*(1.-arm)+upper*(arm-fore)+lower*fore;
+}
+
+void main(){
+    vec3 p=position;
+    tex=uv;
+    if(kind==2){
+        p=driver(p);
+        tex=fract(uv);
+    }
+    vec4 world=model*vec4(p,1.);
+    vec3 n=normalize(mat3(model)*normal);
+    vec3 v=normalize(viewPos-world.xyz);
+    float sky=clamp(.48+.42*n.y-.12*n.z,0.,1.);
+    light=vec3(.87,.94,1.)*(.13+.79*sky);
+    shine=.022*pow(1.-abs(dot(n,v)),3.)*sky+.035*pow(max(0.,reflect(-v,n).y),8.);
+    gl_Position=viewProjection*world;
+}
+GLSL
+
+const FRAGMENT = <<GLSL
+#version 410 core
+uniform sampler2D textureSampler;
+uniform vec3 diffuseColor;
+uniform int kind;
+in vec2 tex;
+in vec3 light;
+in float shine;
+out vec4 colour;
+void main(){
+    vec3 albedo=kind==0?diffuseColor:texture(textureSampler,tex).rgb;
+    colour=vec4(albedo*light+shine,1.);
+}
+GLSL
+
+shade(m: *Model, kind: int) {
+    core.model_set_shader(m,core.shader_new(VERTEX,FRAGMENT))
+    core.model_set_uniform_int(m,"kind",kind)
+}
