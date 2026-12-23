@@ -6,6 +6,7 @@ import drive
 import forest
 import bench
 import cockpit
+import glass
 import std.list
 import ae3d.core
 import ae3d.engine
@@ -14,14 +15,12 @@ import ae3d.platform
 import ae3d.input
 import ae3d.hud
 import ae3d.hudvg
-import ae3d.hudvg (panel, fill, radius, line, thickness, colour, circle, text)
+import ae3d.hudvg (panel, fill, radius, colour, text)
 import ae3d.weather
 import ae3d.synth
 import ae3d.scenedsl
 import ae3d.scenedsl (scene, sun, group, model, cube, sphere, scale3, position, rotate, matte, glossy, material, texture, surface, emissive)
 
-extern atan2(y: float, x: float) -> float
-extern floor(x: float) -> float
 extern sin(x: float) -> float
 extern cos(x: float) -> float
 extern exit(code: int)
@@ -236,7 +235,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     if inside {
         if r.trial.variant != bench.NO_GLASS {
             before = platform.time()
-            windshield(ui,r,cam,center,pose)
+            glass.draw(ui,r.view,r.time,cam,center,pose)
             if r.benchmark { bench.glass(&r.trial,before) }
         }
         p = core.camera_world_to_screen(cam,core.v3_add(center,core.quat_apply(pose,core.vec3(-0.36,0.98,-0.514))),
@@ -265,56 +264,6 @@ update(state: ptr, go: *GameObject, delta: float) {
                 text(14.0,32.0,16.0,"C / 1-5   View     P   Pilot     R   Reset") { colour(white) }
                 text(14.0,55.0,16.0,"M   Audio   H   Help   Enter   Pause   Q   Shadows") { colour(white) }
             }
-        }
-    }
-}
-
-// Project the same sloping pane as the browser, in metres along the glass.
-// The dashboard hides the bottom of the pane.
-on_glass(cam: *Camera, center: Vec3, pose: Quat, w: int, h: int, x: float, y: float) -> Vec4 {
-    local_point = core.vec3(x,0.905+0.525*y/0.82,-0.93+0.63*y/0.82)
-    point = core.v3_add(center,core.quat_apply(pose,local_point))
-    return core.camera_world_to_screen(cam,point,w,h)
-}
-
-windshield(ui: *Hud, r: *Rally, cam: *Camera, center: Vec3, pose: Quat) {
-    w = hud.screen_width(ui) as int
-    h = hud.screen_height(ui) as int
-    phase = r.time*core.PI/1.15
-    blade = 1.475 - 1.265*cos(phase)
-    ink = hud.rgba(0.012,0.018,0.022,0.96)
-    sill = 0.14
-    if r.view == 1 { sill = 0.30 }
-    base = on_glass(cam,center,pose,w,h,0.10,sill)
-    mid = on_glass(cam,center,pose,w,h,0.10+0.37*cos(blade),sill+0.27*sin(blade))
-    tip = on_glass(cam,center,pose,w,h,0.10+0.66*cos(blade),sill+0.47*sin(blade))
-    hudvg.draw(ui) {
-        seed = 2731
-        for i in 0..320 {
-            seed = (seed*16807) % 65521
-            x = seed as float/65521.0*1.32-0.66
-            seed = (seed*16807) % 65521
-            y = sill+(0.76-sill)*seed as float/65521.0
-            dx = x-0.10
-            dy = (y-sill)*0.66/0.47
-            a = atan2(dy,dx)
-            // Stagger births and clear each drop on the next blade pass.
-            age = r.time*0.93 + (i*109 % 467) as float/467.0
-            age = (age-floor(age))/0.93
-            birth = 1.475 - 1.265*cos(phase-age*core.PI/1.15)
-            edge = 0.67-0.15*y
-            if y < 0.77 && x > -edge && x < edge && (dx*dx+dy*dy > 0.4356 || (birth-a)*(blade-a) > 0.0) {
-                p = on_glass(cam,center,pose,w,h,x,y)
-                if p.w > 0.05 {
-                    size = (0.75 + age*2.2)*h as float/720.0
-                    circle(p.x,p.y,size) { fill(hud.rgba(0.19,0.28,0.32,0.38)) }
-                    circle(p.x,p.y-size*0.4,size*0.48) { fill(hud.rgba(0.9,0.97,1.0,0.55)) }
-                }
-            }
-        }
-        if base.w > 0.05 && tip.w > 0.05 {
-            line(base.x,base.y,mid.x,mid.y) { thickness(3.0) colour(ink) }
-            line(mid.x,mid.y,tip.x,tip.y) { thickness(6.0) colour(ink) }
         }
     }
 }
