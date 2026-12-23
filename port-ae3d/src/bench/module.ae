@@ -2,6 +2,7 @@
 // Time consecutive frame starts so present and GPU backpressure are included.
 import ae3d.platform
 
+const PASSES = 5
 const FULL = 0
 const NO_GLASS = 1
 const NO_DRIVER = 2
@@ -38,7 +39,7 @@ begin(b: *Trial, now: float) -> bool {
         b.glass_ms = 0.0
     }
     b.frame = b.frame+1
-    return b.frame == 1
+    return b.frame == 1 && b.runs < PASSES
 }
 
 glass(b: *Trial, start: float) {

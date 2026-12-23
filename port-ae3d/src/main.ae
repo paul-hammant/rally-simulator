@@ -131,6 +131,7 @@ update(state: ptr, go: *GameObject, delta: float) {
         if bench.begin(&r.trial,now) { drive.reset(&r.sim,&r.track,0) r.time = 0.0 }
         r.auto_drive = true
         dt = 1.0/60.0
+        if r.trial.runs == bench.PASSES { dt = 0.0 }
     } else if r.paused { dt = 0.0 }
     ticks = drive.advance(&r.sim,&r.track,dt,controls,r.auto_drive)
     r.time = r.time+ticks as float*drive.DT
@@ -285,7 +286,7 @@ main() {
     if r.benchmark {
         r.view = 1
         r.profile = false
-        engine.set_frame_limit(e,bench.TOTAL*5+1)
+        engine.set_frame_limit(e,bench.TOTAL*bench.PASSES+1)
     }
     stage.generate(&r.track)
     drive.reset(&r.sim,&r.track,0)
