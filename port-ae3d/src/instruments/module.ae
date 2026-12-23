@@ -1,0 +1,101 @@
+// 160 x 104 in-car LCD. Each row starts at the top edge of the quad.
+// The backing store is RGBA8, packed little-endian on Debian x86-64.
+import ae3d.engine
+import ae3d.core
+import drive
+
+const WHITE = 0xf7f6ee
+const PANEL = 0x493c30
+const OFF = 0x191612
+const GREEN = 0x39ec32
+const AMBER = 0x008cff
+const RED = 0x1010ff
+const WIDTH = 160
+const HEIGHT = 104
+
+struct Display {
+    model: *Model
+    id: int
+    previous: int
+    pixels: int[16640]
+}
+
+// Five rows of three bits. Digits followed by R, K, M, /, H and P.
+const GLYPHS: int[80] = [
+    7,5,5,5,7, 2,6,2,2,7, 7,1,7,4,7, 7,1,7,1,7, 5,5,7,1,1,
+    7,4,7,1,7, 7,4,7,5,7, 7,1,1,1,1, 7,5,7,5,7, 7,5,7,1,7,
+    6,5,6,5,5, 5,5,6,5,5, 5,7,7,5,5, 1,1,2,4,4, 5,5,7,5,5, 7,5,7,4,4
+]
+
+box(d: *Display, x: int, y: int, w: int, h: int, colour: int) {
+    for row in 0..h {
+        first = (y+row)*WIDTH+x
+        for col in 0..w { d.pixels[first+col] = colour-16777216 }
+    }
+}
+
+glyph(d: *Display, n: int, x: int, y: int, scale: int) {
+    for row in 0..5 {
+        bits = GLYPHS[n*5+row]
+        for col in 0..3 {
+            if (bits & (4 >> col)) != 0 {
+                box(d,x+col*scale,y+row*scale,scale,scale,WHITE)
+            }
+        }
+    }
+}
+
+number(d: *Display, value: int, y: int) {
+    n = value
+    x = 136
+    glyph(d,n%10,x,y,5)
+    while n >= 10 {
+        n = n/10
+        x = x-20
+        glyph(d,n%10,x,y,5)
+    }
+}
+
+update(d: *Display, e: *Engine, car: *Vehicle) {
+    gear = car.gear
+    if car.vx < -0.5 { gear = 10 }
+    speed = speed_kmh(car.vx)
+    rpm = (car.rpm/100.0+0.5) as int
+    leds = core.clampf((car.rpm-3400.0)/360.0,0.0,10.0) as int
+    key = ((gear*1000+speed)*100+rpm)*11+leds
+    if d.id != 0 && d.previous == key { return }
+    box(d,0,0,WIDTH,HEIGHT,0x080604)
+    for i in 0..10 {
+        light = OFF
+        if i < leds {
+            light = GREEN
+            if i >= 5 { light = AMBER }
+            if i >= 8 { light = RED }
+        }
+        box(d,6+i*15,4,12,6,light)
+    }
+    glyph(d,gear,14,22,14)
+    box(d,70,16,85,40,PANEL)
+    box(d,70,60,85,40,PANEL)
+    glyph(d,11,74,19,2)
+    glyph(d,12,82,19,2)
+    glyph(d,13,90,19,2)
+    glyph(d,14,98,19,2)
+    glyph(d,10,74,63,2)
+    glyph(d,15,82,63,2)
+    glyph(d,12,90,63,2)
+    number(d,speed,28)
+    number(d,rpm*100,72)
+    if d.id == 0 {
+        d.id = engine.texture_new(e,WIDTH,HEIGHT,&d.pixels[0])
+        if d.id != 0 { core.model_show_light(d.model,d.id) }
+    } else {
+        if !engine.texture_update(e,d.id,WIDTH,HEIGHT,&d.pixels[0]) { return }
+    }
+    d.previous = key
+}
+
+speed_kmh(v: float) -> int {
+    if v < 0.0 { return (-v*3.6+0.5) as int }
+    return (v*3.6+0.5) as int
+}

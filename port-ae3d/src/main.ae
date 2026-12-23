@@ -6,6 +6,7 @@ import drive
 import forest
 import bench
 import cockpit
+import instruments
 import glass
 import std.list
 import ae3d.core
@@ -19,7 +20,7 @@ import ae3d.hudvg (panel, fill, radius, colour, text)
 import ae3d.weather
 import ae3d.synth
 import ae3d.scenedsl
-import ae3d.scenedsl (scene, sun, group, model, cube, sphere, scale3, position, rotate, matte, glossy, material, texture, surface, emissive)
+import ae3d.scenedsl (scene, sun, group, model, cube, quad, sphere, scale3, position, rotate, matte, glossy, material, texture, surface, emissive)
 
 extern sin(x: float) -> float
 extern cos(x: float) -> float
@@ -33,6 +34,7 @@ struct Rally {
     glove: ptr[2]
     roads: ptr
     simple_gl: bool
+    display: Display
     steering: *Model
     wheel: ptr[4]
     view: int
@@ -229,6 +231,8 @@ update(state: ptr, go: *GameObject, delta: float) {
     white = hud.rgba(1.0,1.0,1.0,1.0)
     dark = hud.rgba(0.01,0.025,0.035,0.82)
     gold = hud.rgba(1.0,0.74,0.12,1.0)
+    gear = "G${car.gear}"
+    if car.vx < -0.5 { gear = "R" }
     mode = "MANUAL"
     if r.auto_drive { mode = "AUTO" }
     if r.paused { mode = "PAUSED" }
@@ -238,19 +242,13 @@ update(state: ptr, go: *GameObject, delta: float) {
             glass.draw(ui,r.view,r.time,cam,center,pose)
             if r.benchmark { bench.glass(&r.trial,before) }
         }
-        p = core.camera_world_to_screen(cam,core.v3_add(center,core.quat_apply(pose,core.vec3(-0.36,0.98,-0.514))),
-                                        hud.screen_width(ui) as int,hud.screen_height(ui) as int)
-        if p.w > 0.2 {
-            size = hud.screen_height(ui)*0.042/p.w
-            hud.text(ui,p.x-size*0.94,p.y-size*0.45,size,"${car.gear}",white)
-            hud.text(ui,p.x,p.y-size*0.27,size*0.6,"${(car.vx*3.6) as int}",gold)
-        }
+        instruments.update(&r.display,e,car)
     }
     hudvg.draw(ui) {
         panel(20.0,20.0,304.0,89.0) {
             radius(5.0)
             fill(dark)
-            text(16.0,8.0,24.0,"${(car.vx*3.6) as int} km/h    G${car.gear}    ${mode}") { colour(white) }
+            text(16.0,8.0,24.0,"${instruments.speed_kmh(car.vx)} km/h    ${gear}    ${mode}") { colour(white) }
             text(16.0,40.0,16.0,"${car.s as int} m    ${car.lap as int} s    LAST  ${car.last_lap as int} s") { colour(white) }
             panel(16.0,70.0,car.rpm*0.034,5.0) { fill(gold) }
         }
@@ -351,13 +349,20 @@ main() {
             r.driver = driver.model as *Model
             core.model_set_casts_shadow(driver.model as *Model,false)
             cube(1.0) { position(0.0,0.73,-0.65) scale3(1.4,0.23,0.46) matte(0.028,0.029,0.031) }
-            cube(1.0) { position(-0.36,0.99,-0.58) scale3(0.37,0.17,0.12) matte(0.014,0.019,0.021) }
-            for j in 0..10 {
-                cube(1.0) { position(-0.495+j as float*0.03,1.046,-0.515) scale3(0.02,0.009,0.01) material() { emissive(0.12+j as float*0.1,0.75,0.05,1.8) } }
-            }
             group("Steering column") {
                 position(-0.385,0.865,-0.335)
                 rotate(-20.63,0.0,0.0)
+                group("Dashboard") {
+                    position(0.012,0.092,-0.062)
+                    rotate(5.73,5.73,0.0)
+                    cube(1.0) { position(0.0,0.0,-0.011) scale3(0.144,0.098,0.020) matte(0.014,0.019,0.021) }
+                    screen = quad(0.132,0.0858) {
+                        position(0.0,0.0,0.002)
+                        rotate(90.0,0.0,0.0)
+                        matte(0.01,0.01,0.01)
+                    }
+                    r.display.model = screen.model as *Model
+                }
                 steering = group("Wheel rim") {
                     for hand in 0..2 {
                         side = (hand*2-1) as float
@@ -431,6 +436,7 @@ main() {
     for i in 1..6 { input.bind_key(keys,"view${i}",platform.KEY_0+i) }
     engine.script(engine.object(e,"Stage",null),"Drive",&r,start,update)
     engine.run(e)
+    if r.display.id != 0 { engine.texture_free(e,r.display.id) }
     engine.free(e)
     synth.mixer_free(r.mixer)
     scenedsl.release(race)
