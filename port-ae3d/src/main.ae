@@ -1,0 +1,473 @@
+import std.os
+import std.path
+import std.fs
+import stage
+import drive
+import forest
+import cockpit
+import std.list
+import ae3d.core
+import ae3d.engine
+import ae3d.behaviour
+import ae3d.platform
+import ae3d.input
+import ae3d.hud
+import ae3d.hudvg
+import ae3d.hudvg (panel, fill, radius, line, thickness, colour, circle, text)
+import ae3d.weather
+import ae3d.synth
+import ae3d.scenedsl
+import ae3d.scenedsl (scene, sun, group, model, cube, sphere, scale3, position, rotate, matte, glossy, material, texture, surface, emissive)
+
+extern atan2(y: float, x: float) -> float
+extern floor(x: float) -> float
+extern sin(x: float) -> float
+extern cos(x: float) -> float
+extern exit(code: int)
+
+struct Rally {
+    body: *Model
+    outside: ptr[3]
+    cabin: ptr[5]
+    driver: *Model
+    glove: ptr[2]
+    roads: ptr
+    simple_gl: bool
+    steering: *Model
+    wheel: ptr[4]
+    view: int
+    auto_drive: bool
+    help: bool
+    muted: bool
+    paused: bool
+    time: float
+    track: Track
+    sim: Simulation
+    previous: float
+    elapsed: float
+    ticks: int
+    frames: int
+    fps: int
+    hz: int
+    profile: bool
+    physics_ms: float
+    mixer: *SynthMixer
+    motor: *SynthVoice
+    tyres: *SynthVoice
+}
+
+sounds(r: *Rally) {
+    m = synth.mixer(48000) {
+        bus("stage") { compressor(-16.0, 3.0, 0.004, 0.2) }
+        master() { limiter(-1.0) }
+    }
+    r.mixer = m
+    r.motor = synth.voice(m, "stage") {
+        saw(50.0)
+        saw(25.0, 0.55)
+        square(100.0, 0.3, 0.2)
+        lowpass(600.0, 1.4)
+        tag("tone")
+        drive(2.0, 0.5)
+        gain(0.26)
+    }
+    _rain = synth.voice(m, "stage") {
+        pink(0.45)
+        highpass(800.0)
+        gain(0.3)
+    }
+    r.tyres = synth.voice(m, "stage") {
+        pink(0.8)
+        bandpass(950.0, 1.5)
+        gain(0.0)
+        tag("slip")
+    }
+}
+
+start(state: ptr, go: *GameObject) {
+    cam = engine.camera(engine.of(go))
+    core.camera_set_near(cam, 0.04)
+    core.camera_set_far(cam, 105.0)
+}
+
+inside_view(view: int) -> bool { return view == 1 || view == 2 || view == 5 }
+
+update(state: ptr, go: *GameObject, delta: float) {
+    r = state as *Rally
+    e = engine.of(go)
+    keys = engine.input(e)
+    controls = Controls {}
+    if input.held(keys,"left") || input.held(keys,"a") { controls.steer = 1.0 }
+    if input.held(keys,"right") || input.held(keys,"d") { controls.steer = controls.steer-1.0 }
+    if input.held(keys,"gas") || input.held(keys,"w") { controls.throttle = 1.0 }
+    if input.held(keys,"brake") || input.held(keys,"s") { controls.brake = 1.0 }
+    controls.handbrake = input.held(keys,"slide")
+    if controls.steer != 0.0 || controls.throttle > 0.0 || controls.brake > 0.0 || controls.handbrake {
+        r.auto_drive = false
+    }
+    if input.pressed(keys,"pilot") { r.auto_drive = !r.auto_drive }
+    if input.pressed(keys,"reset") { drive.reset(&r.sim,&r.track,r.sim.car.index) }
+    if input.pressed(keys,"help") { r.help = !r.help }
+    if input.pressed(keys,"quality") { engine.set_shadows(e,!engine.shadows(e)) }
+    if input.pressed(keys,"mute") { r.muted = !r.muted }
+    if input.pressed(keys,"pause") { r.paused = !r.paused }
+    if input.pressed(keys,"cycle") { r.view = r.view % 5 + 1 }
+    for i in 1..6 {
+        if input.pressed(keys,"view${i}") { r.view = i }
+    }
+
+    // The renderer caps delta on slow frames. Use elapsed monotonic time
+    // so even an 8 FPS presentation advances 30 physics ticks per frame.
+    now = platform.time()
+    elapsed = now-r.previous
+    if r.previous == 0.0 || elapsed > 2.0 { elapsed = delta }
+    r.previous = now
+    dt = elapsed
+    if r.paused { dt = 0.0 }
+    ticks = drive.advance(&r.sim,&r.track,dt,controls,r.auto_drive)
+    r.time = r.time+ticks as float*drive.DT
+    r.elapsed = r.elapsed+elapsed
+    r.ticks = r.ticks+ticks
+    r.frames = r.frames+1
+    r.physics_ms = r.physics_ms+(platform.time()-now)*1000.0
+    if r.elapsed >= 1.0 {
+        r.fps = (r.frames as float/r.elapsed+0.5) as int
+        r.hz = (r.ticks as float/r.elapsed+0.5) as int
+        if r.profile {
+            println("rally: ${r.fps} FPS, ${r.hz} ticks/s, ${r.physics_ms/r.frames as float} ms physics/frame")
+        }
+        r.elapsed = 0.0
+        r.ticks = 0
+        r.frames = 0
+        r.physics_ms = 0.0
+    }
+    car = &r.sim.car
+    center = core.vec3(car.x, car.y, car.z)
+    up = core.vec3(0.0,1.0,0.0)
+    right = core.vec3(1.0,0.0,0.0)
+    yaw = core.quat_rotate(car.yaw, up)
+    tilt = core.quat_mul(core.quat_rotate(car.pitch, right), core.quat_rotate(-car.roll, core.vec3(0.0,0.0,1.0)))
+    pose = core.quat_mul(yaw, tilt)
+    if list.size(r.roads) > 0 {
+        for i in 0..list.size(r.roads) {
+            road = list.get_raw(r.roads,i) as *Model
+            core.model_set_uniform_vec3(road,"vehicle",center)
+            core.model_set_uniform_vec3(road,"forward",core.vec3(-sin(car.yaw),0.0,-cos(car.yaw)))
+        }
+    }
+    core.model_set_position(r.body,car.x,car.y,car.z)
+    core.model_set_rotation(r.body,pose)
+    wheel_angle = stage.clamp(car.steer*4.2,-1.75,1.75)
+    core.model_set_rotation(r.steering,core.quat_rotate(wheel_angle,core.vec3(0.0,0.0,1.0)))
+    if r.simple_gl { core.model_set_uniform_float(r.driver,"steerAngle",wheel_angle) }
+    for i in 0..4 {
+        wheel = r.wheel[i] as *Model
+        x = -0.76 + (i % 2) as float * 1.52
+        z = 1.34
+        steer = 0.0
+        if i < 2 { z = -1.18 steer = car.steer }
+        core.model_set_position(wheel,x,0.2542 + car.compression[i],z)
+        core.model_set_rotation(wheel,core.quat_mul(core.quat_rotate(steer,up),core.quat_rotate(-car.rotation[i],right)))
+    }
+
+    cam = engine.camera(e)
+    eye = core.vec3(-0.385,1.195,0.035)
+    aim = core.vec3(-0.36,1.04,-8.0)
+    fov = 60.0
+    if r.view == 1 {
+        eye = core.vec3(0.1,1.205,0.525)
+        aim = core.vec3(-1.18,0.10,-7.4)
+        fov = 49.0
+    }
+    // Explicit model visibility works on both GL and Vulkan.
+    inside = inside_view(r.view)
+    for i in 0..3 {
+        panel_model = r.outside[i] as *Model
+        panel_model.visible = !inside
+    }
+    for i in 0..5 {
+        interior = r.cabin[i] as *Model
+        interior.visible = inside
+    }
+    r.driver.visible = r.view == 1 || r.view == 4
+    for i in 0..2 {
+        hand = r.glove[i] as *Model
+        hand.visible = inside
+    }
+    if r.view == 5 { eye = core.vec3(0.0,1.10,-0.36) }
+    if r.view == 3 {
+        fov = 55.0
+        eye = core.vec3(0.0,2.56,5.95)
+        aim = core.vec3(0.0,0.7,-2.0)
+        pose = core.quat_mul(yaw,core.quat_rotate(car.pitch*0.45,right))
+    }
+    if r.view == 4 {
+        fov = 39.0
+        eye = core.vec3(6.0*cos(r.time*0.4),2.0,6.0*sin(r.time*0.4))
+        aim = core.vec3(0.0,0.65,0.0)
+        pose = yaw
+    }
+    core.camera_set_fov(cam,fov)
+    core.camera_set_position(cam,core.v3_add(center,core.quat_apply(pose,eye)))
+    core.camera_look_at(cam,core.v3_add(center,core.quat_apply(pose,aim)))
+    if r.view == 3 || r.view == 4 { core.camera_set_roll(cam,0.0) }
+    else { core.camera_set_roll(cam,-car.roll) }
+
+    volume = 1.0
+    if r.muted || r.paused { volume = 0.0 }
+    synth.set_bus_volume(r.mixer,"stage",volume)
+    synth.set_pitch(r.motor,car.rpm/1500.0)
+    synth.set(r.motor,"tone",260.0+car.rpm*0.16+car.throttle*1100.0)
+    synth.set(r.tyres,"slip",car.slip*0.5)
+    ui = engine.hud(e)
+    white = hud.rgba(1.0,1.0,1.0,1.0)
+    dark = hud.rgba(0.01,0.025,0.035,0.82)
+    gold = hud.rgba(1.0,0.74,0.12,1.0)
+    mode = "MANUAL"
+    if r.auto_drive { mode = "AUTO" }
+    if r.paused { mode = "PAUSED" }
+    if inside {
+        windshield(ui,r,cam,center,pose)
+        p = core.camera_world_to_screen(cam,core.v3_add(center,core.quat_apply(pose,core.vec3(-0.36,0.98,-0.514))),
+                                        hud.screen_width(ui) as int,hud.screen_height(ui) as int)
+        if p.w > 0.2 {
+            size = hud.screen_height(ui)*0.042/p.w
+            hud.text(ui,p.x-size*0.94,p.y-size*0.45,size,"${car.gear}",white)
+            hud.text(ui,p.x,p.y-size*0.27,size*0.6,"${(car.vx*3.6) as int}",gold)
+        }
+    }
+    hudvg.draw(ui) {
+        panel(20.0,20.0,304.0,89.0) {
+            radius(5.0)
+            fill(dark)
+            text(16.0,8.0,24.0,"${(car.vx*3.6) as int} km/h    G${car.gear}    ${mode}") { colour(white) }
+            text(16.0,40.0,16.0,"${car.s as int} m    ${car.lap as int} s    LAST  ${car.last_lap as int} s") { colour(white) }
+            panel(16.0,70.0,car.rpm*0.034,5.0) { fill(gold) }
+        }
+        if r.profile || r.help {
+            text(26.0,211.0,16.0,"${r.fps} FPS    ${r.hz} Hz") { colour(gold) }
+        }
+        if r.help {
+            panel(20.0,116.0,390.0,84.0) {
+                fill(dark)
+                text(14.0,9.0,16.0,"Arrows / WASD   Drive     Space   Handbrake") { colour(white) }
+                text(14.0,32.0,16.0,"C / 1-5   View     P   Pilot     R   Reset") { colour(white) }
+                text(14.0,55.0,16.0,"M   Audio   H   Help   Enter   Pause   Q   Shadows") { colour(white) }
+            }
+        }
+    }
+}
+
+// Project the same sloping pane as the browser, in metres along the glass.
+// The dashboard hides the bottom of the pane.
+on_glass(cam: *Camera, center: Vec3, pose: Quat, w: int, h: int, x: float, y: float) -> Vec4 {
+    local_point = core.vec3(x,0.905+0.525*y/0.82,-0.93+0.63*y/0.82)
+    point = core.v3_add(center,core.quat_apply(pose,local_point))
+    return core.camera_world_to_screen(cam,point,w,h)
+}
+
+windshield(ui: *Hud, r: *Rally, cam: *Camera, center: Vec3, pose: Quat) {
+    w = hud.screen_width(ui) as int
+    h = hud.screen_height(ui) as int
+    phase = r.time*core.PI/1.15
+    blade = 1.475 - 1.265*cos(phase)
+    ink = hud.rgba(0.012,0.018,0.022,0.96)
+    sill = 0.14
+    if r.view == 1 { sill = 0.30 }
+    base = on_glass(cam,center,pose,w,h,0.10,sill)
+    mid = on_glass(cam,center,pose,w,h,0.10+0.37*cos(blade),sill+0.27*sin(blade))
+    tip = on_glass(cam,center,pose,w,h,0.10+0.66*cos(blade),sill+0.47*sin(blade))
+    hudvg.draw(ui) {
+        seed = 2731
+        for i in 0..320 {
+            seed = (seed*16807) % 65521
+            x = seed as float/65521.0*1.32-0.66
+            seed = (seed*16807) % 65521
+            y = sill+(0.76-sill)*seed as float/65521.0
+            dx = x-0.10
+            dy = (y-sill)*0.66/0.47
+            a = atan2(dy,dx)
+            // Stagger births and clear each drop on the next blade pass.
+            age = r.time*0.93 + (i*109 % 467) as float/467.0
+            age = (age-floor(age))/0.93
+            birth = 1.475 - 1.265*cos(phase-age*core.PI/1.15)
+            edge = 0.67-0.15*y
+            if y < 0.77 && x > -edge && x < edge && (dx*dx+dy*dy > 0.4356 || (birth-a)*(blade-a) > 0.0) {
+                p = on_glass(cam,center,pose,w,h,x,y)
+                if p.w > 0.05 {
+                    size = (0.75 + age*2.2)*h as float/720.0
+                    circle(p.x,p.y,size) { fill(hud.rgba(0.19,0.28,0.32,0.38)) }
+                    circle(p.x,p.y-size*0.4,size*0.48) { fill(hud.rgba(0.9,0.97,1.0,0.55)) }
+                }
+            }
+        }
+        if base.w > 0.05 && tip.w > 0.05 {
+            line(base.x,base.y,mid.x,mid.y) { thickness(3.0) colour(ink) }
+            line(mid.x,mid.y,tip.x,tip.y) { thickness(6.0) colour(ink) }
+        }
+    }
+}
+
+main() {
+    executable, err = fs.readlink("/proc/self/exe")
+    if err != "" { println(err) exit(1) }
+    problem = os.chdir(path.dirname(executable))
+    if problem != "" { println(problem) exit(1) }
+    if os.getenv("AE3D_API") == null { os.setenv("AE3D_API","opengl") }
+    e = engine.new()
+    engine.quality(e,engine.QUALITY_LOW)
+    engine.set_size(e,960,540)
+    engine.set_title(e,"Rally - Forest stage")
+    engine.set_time_of_day(e,15.0)
+    engine.set_shadows(e,false)
+    engine.set_exposure(e,0.22)
+    r = Rally { auto_drive: true, view: core.env_int("RALLY_VIEW",3) }
+    r.profile = core.env_int("RALLY_PROFILE",0) == 1
+    stage.generate(&r.track)
+    drive.reset(&r.sim,&r.track,0)
+    simple_gl = core.text(os.getenv("AE3D_API")) == "opengl" && core.env_int("RALLY_SHADERS",1) == 1
+    r.roads = list.new()
+    forest.build(e,&r.track,simple_gl,r.roads)
+    r.simple_gl = simple_gl
+    suit = "art/body.obj"
+    if simple_gl { suit = "art/posed.obj" }
+    race = scene() {
+        sun(0.35,0.8,0.5)
+        shell = group("Rally coupe") {
+            paint_part = model("art/paint.obj") { glossy(0.03,0.085,0.105) }
+            r.outside[0] = paint_part.model
+            ivory_part = model("art/ivory.obj") { glossy(0.74,0.76,0.75) }
+            r.outside[1] = ivory_part.model
+            orange_part = model("art/orange.obj") { glossy(0.86,0.20,0.015) }
+            r.outside[2] = orange_part.model
+            cube(1.0) { position(0.0,1.46,0.27) scale3(1.32,0.07,1.33) glossy(0.03,0.085,0.105) }
+            cube(1.0) { position(0.0,1.426,0.27) scale3(1.31,0.02,1.32) matte(0.04,0.045,0.05) }
+            cube(1.0) { position(0.0,1.19,1.18) rotate(-45.0,0.0,0.0) scale3(1.31,0.73,0.024) glossy(0.012,0.023,0.032) }
+            cube(1.0) { position(0.0,1.545,1.12) rotate(-6.0,0.0,0.0) scale3(1.22,0.032,0.25) glossy(0.03,0.085,0.105) }
+            cube(1.0) { position(0.0,0.405,1.795) scale3(1.36,0.16,0.12) matte(0.025,0.03,0.04) }
+            cube(1.0) { position(0.0,0.29,1.68) scale3(1.06,0.11,0.30) matte(0.025,0.03,0.04) }
+            cube(1.0) { position(0.0,0.65,1.81) scale3(0.34,0.18,0.025) matte(0.96,0.94,0.86) }
+            cube(1.0) { position(0.0,0.58,1.826) scale3(0.29,0.016,0.005) matte(0.95,0.18,0.01) }
+            for i in 0..5 {
+                cube(1.0) { position((i-2) as float*0.16,0.26,1.74) scale3(0.012,0.11,0.26) matte(0.02,0.02,0.02) }
+            }
+            for i in 0..2 {
+                side = (2*i-1) as float
+                cube(1.0) { position(side*0.68,1.17,-0.675) rotate(49.0,0.0,0.0) scale3(0.085,0.88,0.085) matte(0.055,0.06,0.07) }
+                cube(1.0) { position(side*0.65,1.17,1.17) rotate(-45.0,0.0,0.0) scale3(0.15,0.8,0.13) glossy(0.03,0.085,0.105) }
+                cube(1.0) { position(side*0.68,1.17,0.35) scale3(0.075,0.56,0.086) matte(0.035,0.04,0.055) }
+                cube(1.0) { position(side*0.615,1.52,1.12) scale3(0.02,0.17,0.30) matte(0.03,0.04,0.055) }
+                cube(1.0) { position(side*0.48,1.44,1.07) rotate(-37.0,0.0,0.0) scale3(0.04,0.25,0.084) matte(0.03,0.04,0.055) }
+                cube(1.0) { position(side*0.21,1.497,0.27) scale3(0.18,0.008,1.33) glossy(0.76,0.76,0.74) }
+                cube(1.0) { position(side*0.35,1.497,0.27) scale3(0.06,0.008,1.33) glossy(0.86,0.20,0.015) }
+                cube(1.0) { position(side*0.54,0.66,1.8) scale3(0.46,0.17,0.046) matte(0.05,0.02,0.02) }
+                for j in 0..3 {
+                    cube(1.0) { position(side*0.54,0.61+j as float*0.05,1.825) scale3(0.4,0.03,0.012) material() { emissive(1.0,0.015,0.0,2.0) } }
+                }
+                cube(1.0) { position(side*0.54,0.55,-1.8) scale3(0.42,0.12,0.035) material() { emissive(1.0,0.92,0.72,2.0) } }
+                cube(1.0) { position(side*0.76,0.23,1.72) scale3(0.26,0.32,0.025) matte(0.65,0.087,0.02) }
+
+                cube(1.0) { position(side*0.89,1.02,-0.61) scale3(0.22,0.105,0.14) glossy(0.86,0.20,0.015) }
+            }
+            dash_part = model("art/dash.obj") { matte(0.055,0.058,0.062) }
+            r.cabin[0] = dash_part.model
+            cage_part = model("art/cage.obj") { glossy(0.075,0.08,0.09) }
+            r.cabin[1] = cage_part.model
+            seat_part = model("art/seat.obj") { matte(0.023,0.025,0.03) }
+            r.cabin[2] = seat_part.model
+            seal_part = model("art/seal.obj") { matte(0.011,0.012,0.014) }
+            r.cabin[3] = seal_part.model
+            shell_part = model("art/shell.obj") { matte(0.038,0.042,0.045) }
+            r.cabin[4] = shell_part.model
+            driver = model(suit) {
+                material() { texture("art/driver_c.png") surface("roughness",0.5) }
+            }
+            r.driver = driver.model as *Model
+            core.model_set_casts_shadow(driver.model as *Model,false)
+            cube(1.0) { position(0.0,0.73,-0.65) scale3(1.4,0.23,0.46) matte(0.028,0.029,0.031) }
+            cube(1.0) { position(-0.36,0.99,-0.58) scale3(0.37,0.17,0.12) matte(0.014,0.019,0.021) }
+            for j in 0..10 {
+                cube(1.0) { position(-0.495+j as float*0.03,1.046,-0.515) scale3(0.02,0.009,0.01) material() { emissive(0.12+j as float*0.1,0.75,0.05,1.8) } }
+            }
+            group("Steering column") {
+                position(-0.385,0.865,-0.335)
+                rotate(-20.63,0.0,0.0)
+                steering = group("Wheel rim") {
+                    for hand in 0..2 {
+                        side = (hand*2-1) as float
+                        angle = 0.35
+                        if hand == 0 { angle = core.PI-0.42 }
+                        glove = model("art/glove.obj") {
+                            position(0.168*cos(angle),0.168*sin(angle),0.0)
+                            rotate(0.0,0.0,angle*180.0/core.PI)
+                            scale3(1.0,side,1.0)
+                            material() { texture("art/glove_c.png") }
+                        }
+                        r.glove[hand] = glove.model
+                        core.model_set_double_sided(glove.model as *Model,true)
+                    }
+                    model("art/rim.obj") { matte(0.02,0.022,0.025) }
+                    cube(1.0) { position(0.0,0.163,0.0) scale3(0.024,0.037,0.037) matte(0.96,0.6,0.02) }
+                    cube(1.0) { scale3(0.32,0.035,0.018) matte(0.08,0.09,0.1) }
+                    cube(1.0) { position(0.0,-0.08,0.0) scale3(0.035,0.16,0.018) matte(0.08,0.09,0.1) }
+                    sphere(0.05,16,10) { matte(0.03,0.03,0.04) }
+                }
+                r.steering = steering.model as *Model
+            }
+            for i in 0..4 {
+                hub = group("Wheel") {
+                    model("art/tyre.obj") { matte(0.024,0.025,0.03) }
+                    for j in 0..4 {
+                        cube(1.0) { rotate(j as float*45.0,0.0,0.0) scale3(0.26,0.41,0.04) glossy(0.86,0.82,0.74) }
+                    }
+                }
+                r.wheel[i] = hub.model
+            }
+        }
+        r.body = shell.model as *Model
+    }
+    if scenedsl.errors(race) > 0 { println(scenedsl.error(race)) exit(1) }
+    if simple_gl {
+        for i in 0..5 { cockpit.shade(r.cabin[i] as *Model,0) }
+        for i in 0..2 { cockpit.shade(r.glove[i] as *Model,1) }
+        cockpit.shade(r.driver,2)
+    }
+    objects = scenedsl.place(e,race)
+    w = weather.new(e)
+    weather.set(w,weather.RAIN,0.78)
+    // Keep the wet sky and surfaces while limiting the streaks and
+    // their per-frame upload on virtual GPUs.
+    w.count = 6200
+    w.half_x = 18.0
+    w.half_y = 10.0
+    w.half_z = 18.0
+    core.model_set_instance_draw_count(w.particles as *Model,w.count)
+    engine.set_fog(e,core.fog_distance(12.0,100.0,core.vec3(0.34,0.40,0.43),1.0))
+    sounds(&r)
+    _player = synth.play(e,r.mixer)
+    keys = engine.input(e)
+    input.bind_key(keys,"left",platform.KEY_LEFT)
+    input.bind_key(keys,"right",platform.KEY_RIGHT)
+    input.bind_key(keys,"gas",platform.KEY_UP)
+    input.bind_key(keys,"brake",platform.KEY_DOWN)
+    input.bind_key(keys,"w",platform.KEY_W)
+    input.bind_key(keys,"a",platform.KEY_A)
+    input.bind_key(keys,"s",platform.KEY_S)
+    input.bind_key(keys,"d",platform.KEY_D)
+    input.bind_key(keys,"slide",platform.KEY_SPACE)
+    input.bind_key(keys,"pilot",platform.KEY_P)
+    input.bind_key(keys,"reset",platform.KEY_R)
+    input.bind_key(keys,"help",platform.KEY_H)
+    input.bind_key(keys,"quality",platform.KEY_Q)
+    input.bind_key(keys,"mute",platform.KEY_M)
+    input.bind_key(keys,"cycle",platform.KEY_C)
+    input.bind_key(keys,"pause",platform.KEY_ENTER)
+    for i in 1..6 { input.bind_key(keys,"view${i}",platform.KEY_0+i) }
+    engine.script(engine.object(e,"Stage",null),"Drive",&r,start,update)
+    engine.run(e)
+    engine.free(e)
+    synth.mixer_free(r.mixer)
+    scenedsl.release(race)
+    list.free(objects)
+    list.free(r.roads)
+}
