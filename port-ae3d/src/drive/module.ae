@@ -1,0 +1,326 @@
+// Fixed-step vehicle dynamics. Velocities are in the body frame, positive
+// forward and left. Steering, yaw, pitch and roll are in radians.
+import stage
+import stage (Track, clamp, smooth)
+
+extern sin(x: float) -> float
+extern cos(x: float) -> float
+extern tan(x: float) -> float
+extern atan(x: float) -> float
+extern atan2(y: float, x: float) -> float
+extern sqrt(x: float) -> float
+extern fabs(x: float) -> float
+extern fmin(x: float, y: float) -> float
+extern fmax(x: float, y: float) -> float
+extern hypot(x: float, y: float) -> float
+
+const DT = 1.0/240.0
+const MASS = 1180.0
+const FRONT = 1.18
+const REAR = 1.34
+const HALF_WIDTH = 0.76
+const RADIUS = 0.32
+const SPRING = 44000.0
+const SAG = MASS*9.81/4.0/SPRING
+const RATIOS: float[5] = [3.2,2.15,1.55,1.18,0.94]
+
+struct Controls {
+    steer: float
+    throttle: float
+    brake: float
+    handbrake: bool
+    raw: bool
+}
+
+struct Vehicle {
+    x: float
+    y: float
+    z: float
+    yaw: float
+    pitch: float
+    roll: float
+    vx: float
+    vy: float
+    vertical: float
+    yaw_rate: float
+    pitch_rate: float
+    roll_rate: float
+    ax: float
+    ay: float
+    gear: int
+    rpm: float
+    shift: float
+    steer: float
+    throttle: float
+    brake: float
+    spin: float
+    slip: float
+    compression: float[4]
+    rotation: float[4]
+    index: int
+    lat: float
+    s: float
+    distance: float
+    lap: float
+    last_lap: float
+}
+
+struct Simulation {
+    car: Vehicle
+    steering: float
+    remainder: float
+}
+
+reset(sim: *Simulation, t: *Track, i: int) {
+    sim.car = Vehicle { x:t.x[i], y:t.y[i], z:t.z[i], yaw:stage.heading(t,i), index:i,
+                        s:i as float*t.ds, gear:1, rpm:1100.0 }
+    for j in 0..4 { sim.car.compression[j] = SAG }
+    sim.steering = 0.0
+    sim.remainder = 0.0
+}
+
+unit(x: float) -> float { return clamp(x,0.0,1.0) }
+
+ahead(t: *Track, i: int, meters: float) -> int {
+    return (i+(meters/t.ds+0.5) as int)%t.n
+}
+
+pilot(t: *Track, c: *Vehicle) -> Controls {
+    v = fmax(c.vx,0.0)
+    look = 6.0+0.52*v
+    j = ahead(t,c.index,look)
+    inside = clamp(t.k[ahead(t,c.index,look+4.0)]*28.0,-0.9,0.9)
+    tx = t.x[j]+t.tz[j]*inside
+    tz = t.z[j]-t.tx[j]*inside
+    beta = 0.0
+    if v > 4.0 { beta = atan2(c.vy,v) }
+    big = beta-clamp(beta,-0.13,0.13)
+    e = atan2(-(tx-c.x),-(tz-c.z))-c.yaw-beta
+    delta = atan(2.0*2.52*sin(atan2(sin(e),cos(e)))/look)
+    target = 32.0
+    d = 2.0
+    while d < 95.0 {
+        k = fabs(t.k[ahead(t,c.index,d)])
+        target = fmin(target,sqrt(4.9/fmax(k,0.002)+7.8*fmax(0.0,d-4.0)))
+        d = d+3.0
+    }
+    dv = target-v
+    u = Controls { raw:true, steer:clamp((delta+1.6*big)/(0.50/(1.0+v/26.0)),-1.0,1.0) }
+    if dv > 0.0 {
+        u.throttle = unit(0.22+dv*0.16)*(1.0-0.85*unit(fabs(beta)*5.0))*(1.0-0.75*unit(fabs(delta)*4.0))
+    }
+    if dv < -1.0 { u.brake = unit((-dv-1.0)*0.22) }
+    return u
+}
+
+struct Contact {
+    height: float[4]
+    load: float[4]
+}
+
+suspension(t: *Track, c: *Vehicle, fx: float, fz: float) -> Contact {
+    ground = Contact {}
+    total = 0.0
+    pitch = 0.0
+    roll = 0.0
+    for i in 0..4 {
+        x = FRONT
+        if i >= 2 { x = -REAR }
+        side = HALF_WIDTH
+        if i%2 == 1 { side = -HALF_WIDTH }
+        h = stage.ground(t,c.x+fx*x+fz*side,c.z+fz*x-fx*side,c.index)
+        ground.height[i] = h
+        travel = clamp(SAG+h-(c.y+x*c.pitch+side*c.roll),-0.09,0.20)
+        rate = (travel-c.compression[i])/DT
+        c.compression[i] = travel
+        force = fmax(0.0,SPRING*travel+3000.0*clamp(rate,-3.0,3.0))
+        if travel <= -0.085 { force = 0.0 }
+        if travel > 0.14 { force = force+260000.0*(travel-0.14) }
+        ground.load[i] = force
+        total = total+force
+        pitch = pitch+force*x
+        roll = roll+force*side
+    }
+    c.vertical = c.vertical+(total/MASS-9.81)*DT
+    c.y = c.y+c.vertical*DT
+    c.pitch_rate = c.pitch_rate+(pitch+MASS*c.ax*0.48*0.8)/1450.0*DT
+    c.roll_rate = c.roll_rate+(roll+MASS*c.ay*0.48*0.8)/430.0*DT
+    c.pitch = clamp(c.pitch+c.pitch_rate*DT,-0.35,0.35)
+    c.roll = clamp(c.roll+c.roll_rate*DT,-0.35,0.35)
+    return ground
+}
+
+power(c: *Vehicle) -> float {
+    speed = fmax(0.0,c.vx)/RADIUS*(1.0+c.spin*0.5)
+    ratio = RATIOS[c.gear-1]*4.3
+    target = clamp(speed*ratio*9.549,1100.0,7600.0)
+    idle = 1100.0
+    if c.vx < 6.0 { idle = idle+c.throttle*3200.0 }
+    c.rpm = c.rpm+(fmax(target,idle)-c.rpm)*(DT*14.0)
+    c.shift = fmax(0.0,c.shift-DT)
+    if c.shift <= 0.0 {
+        if target > 6900.0 && c.gear < 5 { c.gear = c.gear+1 c.shift = 0.16 }
+        else if target < 3600.0 && c.gear > 1 { c.gear = c.gear-1 c.shift = 0.12 }
+    }
+    if c.shift > 0.04 || target >= 7500.0 { return 0.0 }
+    q = (c.rpm/1000.0-4.9)/5.4
+    torque = 345.0*clamp(1.0-q*q,0.3,1.0)
+    return c.throttle*torque*ratio*0.86/RADIUS
+}
+
+grip(lat: float) -> float {
+    if fabs(lat) < stage.HALF-0.15 { return 0.86 }
+    if fabs(lat) < 3.7 { return 0.60 }
+    return 0.48
+}
+
+struct Axle {
+    longitudinal: float
+    lateral: float
+    spin: float
+}
+
+tyre(force: float, cap: float, angle: float) -> Axle {
+    fraction = force/fmax(cap,1.0)
+    side = sqrt(fmax(0.05,1.0-fraction*fraction))
+    spin = 0.0
+    push = force
+    if fabs(force) > cap {
+        push = clamp(force,-cap,cap)*0.93
+        side = 0.42
+        spin = fabs(fraction)-1.0
+    }
+    return Axle { longitudinal:push, lateral:cap*sin(1.45*atan(9.5*angle))*side, spin:spin }
+}
+
+step(t: *Track, c: *Vehicle, u: Controls) {
+    c.throttle = c.throttle+clamp(u.throttle-c.throttle,-DT*7.0,DT*4.5)
+    c.brake = c.brake+clamp(u.brake-c.brake,-DT*9.0,DT*6.0)
+    want = u.steer*(0.50/(1.0+fmax(0.0,c.vx)/26.0))
+    if !u.raw && hypot(c.vx,c.vy) > 4.0 { want = want+0.55*atan2(c.vy,fmax(c.vx,1.0)) }
+    c.steer = c.steer+clamp(clamp(want,-0.52,0.52)-c.steer,-DT*1.9,DT*1.9)
+    fx = -sin(c.yaw)
+    fz = -cos(c.yaw)
+    g = suspension(t,c,fx,fz)
+    drive = power(c)
+    reverse = u.brake > 0.1 && c.vx < 1.2 && u.throttle < 0.05
+    brake = c.brake*MASS*9.3
+    if reverse {
+        brake = 0.0
+        drive = 0.0
+        if c.vx > -6.0 { drive = -4200.0*u.brake }
+    }
+    engine_brake = 0.0
+    if c.throttle < 0.05 && c.vx > 3.0 { engine_brake = 350.0 }
+    mu = 0.5*(grip(c.lat-HALF_WIDTH)+grip(c.lat+HALF_WIDTH))
+    sign = clamp(c.vx/0.6,-1.0,1.0)
+    vd = fmax(fabs(c.vx),3.2)
+    direction = 1.0
+    if c.vx < -0.5 { direction = -1.0 }
+    af = direction*c.steer-atan2(c.vy+FRONT*c.yaw_rate,vd)
+    ar = -atan2(c.vy-REAR*c.yaw_rate,vd)
+    front = tyre(drive*0.45-(brake*0.70+engine_brake)*sign,mu*(g.load[0]+g.load[1]),af)
+    rear_cap = mu*(g.load[2]+g.load[3])
+    rear = tyre(drive*0.55-(brake*0.30+engine_brake)*sign,rear_cap,ar)
+    rear.lateral = rear.lateral*1.07
+    if u.handbrake {
+        rear.longitudinal = -rear_cap*0.72*sign
+        rear.lateral = rear.lateral*0.38
+    }
+    c.spin = 0.0
+    if drive > 0.0 { c.spin = clamp(fmax(front.spin,rear.spin),0.0,1.5) }
+    c.slip = fabs(ar)+fabs(c.vy)*0.02
+    slope = ((g.height[0]+g.height[1])-(g.height[2]+g.height[3]))/2.0/(FRONT+REAR)
+    bank = ((g.height[0]+g.height[2])-(g.height[1]+g.height[3]))/2.0/(2.0*HALF_WIDTH)
+    resistance = 190.0
+    if fabs(c.lat) > stage.HALF+0.3 { resistance = 900.0 }
+    drag = 0.46*c.vx*fabs(c.vx)+resistance*sign
+    cs = cos(c.steer)
+    sn = sin(c.steer)
+    lateral = front.lateral*cs+front.longitudinal*sn
+    c.ax = (front.longitudinal*cs-front.lateral*sn+rear.longitudinal-drag)/MASS-9.81*slope
+    c.ay = (lateral+rear.lateral)/MASS-9.81*bank
+    c.vx = c.vx+(c.ax+c.vy*c.yaw_rate)*DT
+    c.vy = c.vy+(c.ay-c.vx*c.yaw_rate)*DT
+    c.yaw_rate = c.yaw_rate+(FRONT*lateral-REAR*rear.lateral)/1500.0*DT
+    slow = 1.0-smooth(1.0,4.5,fabs(c.vx))
+    if slow > 0.0 {
+        rate = c.vx*tan(c.steer)/(FRONT+REAR)
+        blend = DT*12.0*slow
+        c.yaw_rate = c.yaw_rate+(rate-c.yaw_rate)*blend
+        c.vy = c.vy+(rate*REAR-c.vy)*blend
+        if u.throttle < 0.02 && !reverse && fabs(c.vx) < 0.3 { c.vx = c.vx*(1.0-DT*6.0) }
+    }
+    c.yaw = c.yaw+c.yaw_rate*DT
+    c.x = c.x+(fx*c.vx+fz*c.vy)*DT
+    c.z = c.z+(fz*c.vx-fx*c.vy)*DT
+    if t.trees > 0 { collide(t,c,fx,fz) }
+    p = stage.project(t,c.x,c.z,c.index)
+    c.index = p.index
+    c.lat = p.lat
+    c.lap = c.lap+DT
+    if c.s > t.length*0.9 && p.s < t.length*0.1 && c.distance > t.length*0.8 {
+        c.last_lap = c.lap
+        c.lap = 0.0
+        c.distance = 0.0
+    }
+    c.s = p.s
+    c.distance = c.distance+c.vx*DT
+    for i in 0..4 {
+        if i < 2 || !u.handbrake {
+            c.rotation[i] = c.rotation[i]+c.vx*(1.0+c.spin*0.5)/RADIUS*DT
+        }
+    }
+}
+
+// Accumulate fractional ticks. A long suspend is treated as a pause.
+advance(sim: *Simulation, t: *Track, seconds: float, manual: Controls, auto_drive: bool) -> int {
+    sim.remainder = sim.remainder+seconds*240.0
+    ticks = (sim.remainder+0.000000001) as int
+    sim.remainder = sim.remainder-ticks as float
+    for tick in 0..ticks {
+        u = manual
+        if auto_drive { u = pilot(t,&sim.car) }
+        else {
+            rate = DT*3.0
+            if manual.steer == 0.0 { rate = DT*4.5 }
+            sim.steering = sim.steering+clamp(manual.steer-sim.steering,-rate,rate)
+            u.steer = sim.steering
+        }
+        step(t,&sim.car,u)
+    }
+    return ticks
+}
+
+// Separate the car from each trunk before applying the normal impulse.
+// Convert the rebounding velocity from world coordinates back to body axes.
+collide(t: *Track, c: *Vehicle, fx: float, fz: float) {
+    middle = stage.cell(c.x,c.z)
+    for j in 0..9 {
+        id = t.first[middle+(j/3-1)*100+(j%3-1)]
+        while id != 0 {
+            dx = c.x-t.tree_x[id]
+            dz = c.z-t.tree_z[id]
+            radius = 1.0+t.radius[id]
+            id = t.next[id]
+            squared = dx*dx+dz*dz
+            if squared < radius*radius && squared > 0.00000001 {
+                distance = sqrt(squared)
+                nx = dx/distance
+                nz = dz/distance
+                c.x = c.x+nx*(radius-distance)
+                c.z = c.z+nz*(radius-distance)
+                gx = fx*c.vx+fz*c.vy
+                gz = fz*c.vx-fx*c.vy
+                speed = gx*nx+gz*nz
+                if speed < 0.0 {
+                    gx = gx-1.25*speed*nx
+                    gz = gz-1.25*speed*nz
+                    c.vx = (gx*fx+gz*fz)*0.8
+                    c.vy = (gx*fz-gz*fx)*0.8
+                    c.yaw_rate = c.yaw_rate+clamp((nz*fx-nx*fz)*speed*0.12,-1.5,1.5)
+                }
+            }
+        }
+    }
+}
