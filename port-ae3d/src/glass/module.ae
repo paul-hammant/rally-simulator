@@ -1,3 +1,4 @@
+import wiper
 import ae3d.core
 import ae3d.hud
 import ae3d.hudvg
@@ -38,8 +39,7 @@ draw(ui: *Hud, view: int, time: float, cam: *Camera, center: Vec3, pose: Quat) {
         up:core.mat4_mul_v4(vp,core.vec4(up.x,up.y,up.z,0.0)),
         half_w:hud.screen_width(ui)*0.5, half_h:h*0.5
     }
-    phase = time*core.PI/1.15
-    blade = 1.475 - 1.265*cos(phase)
+    blade = wiper.angle(time)
     ink = hud.rgba(0.012,0.018,0.022,0.96)
     sill = 0.14
     if view == 1 { sill = 0.30 }
@@ -60,9 +60,8 @@ draw(ui: *Hud, view: int, time: float, cam: *Camera, center: Vec3, pose: Quat) {
         // Stagger births and clear each drop on the next blade pass.
         age = time*0.93 + (i*109 % 467) as float/467.0
         age = (age-floor(age))/0.93
-        birth = 1.475 - 1.265*cos(phase-age*core.PI/1.15)
         edge = 0.67-0.15*y
-        if y < 0.77 && x > -edge && x < edge && (dx*dx+dy*dy > 0.4356 || (birth-a)*(blade-a) > 0.0) {
+        if y < 0.77 && x > -edge && x < edge && (dx*dx+dy*dy > 0.4356 || !wiper.cleared(a,time,blade,age)) {
             p = project(&g,x,y)
             if p.w > 0.05 {
                 size = (0.75 + age*2.2)*h/720.0

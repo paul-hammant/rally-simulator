@@ -1,0 +1,19 @@
+extern cos(x: float) -> float
+extern floor(x: float) -> float
+
+const HALF_PERIOD = 1.15
+const PI = 3.141592653589793
+
+angle(time: float) -> float {
+    return 1.475-1.265*cos(time*PI/HALF_PERIOD)
+}
+
+// A drop lives for at most 1/0.93 seconds, less than one half sweep.
+// Include the turning point when the blade has crossed the drop twice.
+cleared(a: float, now: float, blade: float, age: float) -> bool {
+    born = now-age
+    start = angle(born)
+    if (start-a)*(blade-a) <= 0.0 { return true }
+    turn = floor(now/HALF_PERIOD)*HALF_PERIOD
+    return turn > born && (start-a)*(angle(turn)-a) <= 0.0
+}

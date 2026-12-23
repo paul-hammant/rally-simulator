@@ -1,6 +1,7 @@
 // Headless native tests. Write unrounded samples for optional comparison
 // against the original browser implementation.
 import drive
+import wiper
 import stage
 extern fopen(path: string, mode: string) -> ptr
 extern fclose(file: ptr) -> int
@@ -18,6 +19,10 @@ sample(f: ptr, value: float) {
 }
 
 main() {
+    check(wiper.cleared(2.6,1.45,wiper.angle(1.45),0.6),"drop stays cleared across upper reversal")
+    check(wiper.cleared(0.3,2.6,wiper.angle(2.6),0.6),"drop stays cleared across lower reversal")
+    check(!wiper.cleared(2.6,1.45,wiper.angle(1.45),0.03),"new drop after pass")
+    check(!wiper.cleared(2.8,1.45,wiper.angle(1.45),0.6),"outside blade arc")
     f = fopen("build/reference.bin","wb")
     check(f != null,"opening trace")
     t = Track {}
