@@ -43,6 +43,7 @@ struct Rally {
     display: Display
     steering: *Model
     wheel: ptr[4]
+    lamps: ptr[6]
     view: int
     auto_drive: bool
     hide_hud: bool
@@ -174,6 +175,11 @@ update(state: ptr, go: *GameObject, delta: float) {
     }
     core.model_set_position(r.body,car.x,car.y,car.z)
     core.model_set_rotation(r.body,pose)
+    brightness = 0.32
+    if car.brake > 0.04 && car.vx >= -0.5 { brightness = 3.5 }
+    for i in 0..6 {
+        core.model_set_emissive(r.lamps[i] as *Model,1.0,0.014,0.003,brightness)
+    }
     wheel_angle = stage.clamp(car.steer*4.2,-1.75,1.75)
     core.model_set_rotation(r.steering,core.quat_rotate(wheel_angle,core.vec3(0.0,0.0,1.0)))
     if r.simple_gl { core.model_set_uniform_float(r.driver,"steerAngle",wheel_angle) }
@@ -350,12 +356,23 @@ main() {
                 cube(1.0) { position(side*0.35,1.497,0.27) scale3(0.06,0.008,1.33) glossy(0.86,0.20,0.015) }
                 cube(1.0) { position(side*0.54,0.66,1.8) scale3(0.46,0.17,0.046) matte(0.05,0.02,0.02) }
                 for j in 0..3 {
-                    cube(1.0) { position(side*0.54,0.61+j as float*0.05,1.825) scale3(0.4,0.03,0.012) material() { emissive(1.0,0.015,0.0,2.0) } }
+                    lamp = cube(1.0) {
+                        position(side*0.54,0.61+j as float*0.05,1.825)
+                        scale3(0.4,0.03,0.012)
+                        matte(0.19,0.003,0.001)
+                    }
+                    r.lamps[3*i+j] = lamp.model
                 }
                 cube(1.0) { position(side*0.54,0.55,-1.8) scale3(0.42,0.12,0.035) material() { emissive(1.0,0.92,0.72,2.0) } }
                 cube(1.0) { position(side*0.76,0.23,1.72) scale3(0.26,0.32,0.025) matte(0.65,0.087,0.02) }
 
-                cube(1.0) { position(side*0.89,1.02,-0.61) scale3(0.22,0.105,0.14) glossy(0.86,0.20,0.015) }
+                group("Door mirror") {
+                    position(side*0.89,1.02,-0.61)
+                    rotate(0.0,-side*16.0,0.0)
+                    sphere(1.0,16,10) { scale3(0.12,0.061,0.071) glossy(0.50,0.085,0.01) }
+                    sphere(1.0,16,10) { position(0.0,0.0,0.045) scale3(0.104,0.051,0.031) glossy(0.018,0.021,0.024) }
+                    sphere(1.0,16,10) { position(0.0,0.0,0.059) scale3(0.095,0.043,0.019) glossy(0.14,0.19,0.19) }
+                }
             }
             dash_part = model("art/dash.obj") { matte(0.055,0.058,0.062) }
             r.cabin[0] = dash_part.model
@@ -418,9 +435,7 @@ main() {
             for i in 0..4 {
                 hub = group("Wheel") {
                     model("art/tyre.obj") { matte(0.024,0.025,0.03) }
-                    for j in 0..4 {
-                        cube(1.0) { rotate(j as float*45.0,0.0,0.0) scale3(0.26,0.41,0.04) glossy(0.86,0.82,0.74) }
-                    }
+                    model("art/alloy.obj") { glossy(0.66,0.63,0.56) }
                 }
                 r.wheel[i] = hub.model
             }

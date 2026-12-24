@@ -117,11 +117,28 @@ def wheel_hardware():
 
 def wheels():
     tyre = Surface('tyre')
-    for i in range(24):
-        tyre.quad(tyre_point(-.12,i),tyre_point(-.12,i+1),tyre_point(.12,i+1),tyre_point(.12,i))
+    alloy = Surface('alloy')
+    # Two recessed faces with ten tapered spokes and rolled lips.
+    for side in (-1,1):
+        for i in range(48):
+            def polar(step, radius, depth):
+                return tyre_point(side*depth,step/2,radius)
+            j = i+side
+            for r0,r1,z0,z1 in ((.32,.302,.12,.135),(.302,.221,.135,.135),(.221,.209,.135,.128)):
+                tyre.quad(polar(i,r0,z0),polar(j,r0,z0),polar(j,r1,z1),polar(i,r1,z1))
+            for r0,r1,z0,z1 in ((.213,.193,.133,.137),(.193,.190,.137,.108),(.055,.001,.127,.127)):
+                alloy.quad(polar(i,r0,z0),polar(j,r0,z0),polar(j,r1,z1),polar(i,r1,z1))
+        for i in range(10):
+            a = i*4.8
+            alloy.quad(polar(a-.45,.196,.121),polar(a+.45,.196,.121),
+                       polar(a+1.2,.045,.127),polar(a-1.2,.045,.127),reverse=side<0)
+    alloy.write()
+    for k in range(48):
+        i = k/2
+        tyre.quad(tyre_point(-.12,i),tyre_point(-.12,i+.5),tyre_point(.12,i+.5),tyre_point(.12,i))
         for s in (-1,1):
             x = .12*s
-            tyre.quad(tyre_point(x,i),tyre_point(x,i+s),tyre_point(x,i+s,.002),tyre_point(x,i,.002))
+            tyre.quad(tyre_point(x,i),tyre_point(x,i+s*.5),tyre_point(x,i+s*.5,.002),tyre_point(x,i,.002))
     tyre.write()
     suede, stripe = Surface('rim'), Surface('stripe')
     for i in range(100):
