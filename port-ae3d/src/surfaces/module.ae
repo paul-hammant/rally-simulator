@@ -1,0 +1,51 @@
+// Build each stage pair once. Ae3D's model renderer binds the captured
+// uniforms by name, including viewProjection and the material samplers.
+import std.quote
+import ae3d.core
+import ae3d.gpu
+import ae3d.gpu (GpuShader, vertex, fragment)
+import ae3d.shaderlib (vec2, vec3, vec4, mat4, Texture, zero_mat4, mul, texture, rgb, discard, mix, mix_v3, max, length_v3, exp, sin)
+extern exit(code: int)
+
+pair(vs: *GpuShader, ps: *GpuShader) -> Shader {
+    if !gpu.link(vs,ps) { println(gpu.last_error()) exit(1) }
+    vert = gpu.emit_vertex_glsl(vs,gpu.GL,"","")
+    if vert == "" { println(gpu.last_error()) exit(1) }
+    frag = gpu.emit_glsl(ps,gpu.GL)
+    if frag == "" { println(gpu.last_error()) exit(1) }
+    gpu.shader_free(ps)
+    gpu.shader_free(vs)
+    return core.shader_new(vert,frag)
+}
+
+struct SurfaceVertex {
+    position: vec3
+    uv: vec2
+}
+
+struct Canopy {
+    position: vec4
+    tex: vec2
+    mist: float
+    shade: float
+}
+
+// Fog and shade vary slowly enough to evaluate per vertex.
+foliage() -> Shader {
+    viewProjection = zero_mat4()
+    viewPos = vec3(0.0,0.0,0.0)
+    textureSampler = Texture {image:null}
+    vs = vertex("canopy") quote | v: SurfaceVertex | {
+        d = length_v3(v.position-viewPos)
+        haze = 1.0-exp(-0.008*max(0.0,d-4.0)-0.000105*d*d)
+        sun = 0.78+0.19*sin(0.46*v.position.x+0.29*v.position.z)
+        return Canopy { position:mul(viewProjection,vec4(v.position,1.0)), tex:v.uv, mist:haze, shade:sun }
+    }
+    ps = fragment("leaves") quote | f: Canopy | {
+        leaf = texture(textureSampler,f.tex)
+        if leaf.w < 0.19 { discard() }
+        light = rgb(leaf)*f.shade*mix(0.32,0.94,f.tex.y)*vec3(0.85,1.0,0.94)
+        return vec4(mix_v3(light,vec3(0.31,0.365,0.39),f.mist),1.0)
+    }
+    return pair(vs,ps)
+}

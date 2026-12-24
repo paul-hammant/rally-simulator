@@ -4,6 +4,7 @@ import std.list
 import std.heap
 import ae3d.geometry
 import brush
+import surfaces
 import ae3d.core
 import ae3d.engine
 import stage
@@ -11,41 +12,6 @@ import stage (Track)
 extern sin(x: float) -> float
 extern cos(x: float) -> float
 extern fabs(x: float) -> float
-
-// Overcast lighting for cutout cards. Light and haze vary slowly enough
-// to evaluate per vertex, keeping the many overlapping leaf fragments cheap.
-const CARD_VERTEX = <<GLSL
-#version 410 core
-layout(location=0) in vec3 position;
-layout(location=1) in vec2 uv;
-uniform mat4 viewProjection;
-uniform vec3 viewPos;
-out vec2 tex;
-out float mist;
-out float shade;
-void main(){
-    tex = uv;
-    float distanceToEye=length(position-viewPos);
-    mist=1.-exp(-.008*max(0.,distanceToEye-4.)-.000105*distanceToEye*distanceToEye);
-    shade=.78+.19*sin(.46*position.x+.29*position.z);
-    gl_Position = viewProjection * vec4(position,1.);
-}
-GLSL
-
-const CARD_FRAGMENT = <<GLSL
-#version 410 core
-in vec2 tex;
-in float mist;
-in float shade;
-uniform sampler2D textureSampler;
-out vec4 colour;
-void main(){
-    vec4 leaf = texture(textureSampler,tex);
-    if(leaf.a < .19) discard;
-    vec3 light = leaf.rgb * shade * mix(.32,.94,tex.y) * vec3(.85,1.,.94);
-    colour = vec4(mix(light,vec3(.31,.365,.39),mist),1.);
-}
-GLSL
 
 // A wet film reflects more sky at grazing angles. Reuse the asphalt
 // relief at two scales to break up the film into irregular pools.
@@ -278,6 +244,8 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr) {
     posts = core.model_new()
     bands = core.model_new()
     fence = core.model_new()
+    cards = Shader {}
+    if simple_gl { cards = surfaces.foliage() }
     seed = 341
     start = 0
     while start < t.n {
@@ -339,9 +307,9 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr) {
         core.material_set_normal_path(road.material,"art/asphalt_n.png")
         core.model_set_normal_strength(road,0.42)
         if simple_gl {
-            core.model_set_shader(trees,core.shader_new(CARD_VERTEX,CARD_FRAGMENT))
-            core.model_set_shader(saplings,core.shader_new(CARD_VERTEX,CARD_FRAGMENT))
-            core.model_set_shader(shrubs,core.shader_new(CARD_VERTEX,CARD_FRAGMENT))
+            core.model_set_shader(trees,cards)
+            core.model_set_shader(saplings,cards)
+            core.model_set_shader(shrubs,cards)
             list.add_raw(roads,road as ptr)
             core.model_set_shader(road,core.shader_new(ROAD_VERTEX,ROAD_FRAGMENT))
         }

@@ -1,0 +1,13 @@
+import std.file
+import surfaces
+import ae3d.core
+extern exit(code: int)
+
+save(name: string, shader: Shader) {
+    if file.write("build/${name}.vert",shader.vertex_source) != "" { exit(1) }
+    if file.write("build/${name}.frag",shader.fragment_source) != "" { exit(1) }
+}
+
+main() {
+    save("foliage",surfaces.foliage())
+}
