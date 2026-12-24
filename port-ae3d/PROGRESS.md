@@ -17,7 +17,7 @@ The first playable version used a Node launcher and one synchronous request per 
 
 ## Still open
 
-- Match [the reference cover](../media/cover.jpg) more closely. The cockpit instruments, foliage density, car shell, spray and lighting differ. The OpenGL wet film approximates reflected sky. Droplets are projected vector shapes without scene refraction.
+- Match [the reference cover](../media/cover.jpg) more closely. The cockpit instruments, foliage density, car shell, spray and lighting differ. The OpenGL wet film approximates reflected sky. The OpenGL rain pass refracts the frame. Other paths use projected vector shapes.
 - Sustain 30 FPS on virgl, with 60 FPS as the longer-term target. A brief fast sample does not establish sustained performance. Check the cabin and chase camera separately.
 - Align the Vulkan material and animation path with OpenGL. Add the original cutaway studio, gamepad support and more complete audio.
 
@@ -43,6 +43,27 @@ On the same virgl desktop at 960×540, the optimized cockpit replay measured 60.
 
 The cameras show different points on the course. Reproduce the native frame from the repository root with `RALLY_HUD=0 RALLY_BENCH=1 AE3D_SNAPSHOT=/tmp/cabin.png ./port-ae3d/build/rally`. Press U during normal driving to toggle the panel.
 
-View 1 now looks farther up the road. The wheel has tapered spokes, a recessed hub, six fasteners, a curved stripe and four controls. The glove mesh uses 13,912 triangles per hand. OpenGL adds dashboard grain and a seam. The driver still has visible helmet and glove artefacts, the pillars obscure more of the road than in the cover, and the rain lacks refraction.
+View 1 now looks farther up the road. The wheel has tapered spokes, a recessed hub, six fasteners, a curved stripe and four controls. The glove mesh uses 13,912 triangles per hand. OpenGL adds dashboard grain and a seam. At this stage the driver had visible helmet and glove artefacts, the pillars obscured more of the road than in the cover, and the rain lacked refraction.
 
 The refreshed optimized build measured 60.6 and 60.1 FPS in the full passes with the HUD hidden. The previous build with its original assets and HUD enabled measured 36.6 and 33.7 FPS earlier in the same session. The runs had different loads and conditions, so these numbers cannot establish a speedup.
+
+## Forest, weather and exterior pass
+
+| Browser cover | Native OpenGL replay |
+| --- | --- |
+| ![Cover](../media/cover.jpg) | ![Cockpit](shots/forest-cabin.png) |
+
+[Chase at 769 m](shots/forest-chase.png) · [Exterior livery](shots/forest-orbit.png)
+
+The forest now has a second layer of young firs and ferns. The wet film varies across the wheel paths and shoulders. An Aether screen shader samples the rendered scene through drops and clears them as the blade passes. The driver's helmet retains the original visor layers. The coupe has tinted glazing, side numbers, alloy wheels, brake lights and rear tyre spray. Reflections are approximate. The gloves and tree silhouettes still differ from the cover.
+
+### Virgl pacing
+
+The old benchmark reset the rendering variant after the last measured pass, hiding the glass in its screenshot. The new snapshot holds the full scene. Both timed full passes measured 60.0 FPS with the new frame cap. A separate real-time test used 1,800 frames per view. The combined command terminated during the second launch, so chase ran separately.
+
+| Camera | First interval | Subsequent intervals | Mean FPS after startup | FPS range after startup | Physics ticks/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cabin | 48 | 29 | 59.8 | 56–60 | 239–240 |
+| Chase | 46 | 32 | 53.8 | 49–59 | 239–241 |
+
+Both drives stayed above 30 FPS in every reported interval. Chase still falls short of a steady 60. These tests cover about half a minute per view. The previous synced run dropped below 2 FPS on the same virgl desktop. The default OpenGL executable now requests swap interval zero and uses the engine's 60 FPS cap. This can introduce tearing. Use `RALLY_VSYNC=1` to restore display sync.
