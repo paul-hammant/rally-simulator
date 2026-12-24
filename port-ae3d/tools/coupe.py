@@ -67,9 +67,52 @@ def tyre_point(x,j,r=.32):
 
 
 def rim_point(i,j):
-    a,b = i*pi/20,j*pi/4
-    radius = .163+.017*cos(b)
-    return cos(a)*radius,sin(a)*radius,.017*sin(b)
+    a,b = i*pi/50,j*pi/6
+    radius = .163+.015*cos(b)
+    return cos(a)*radius,sin(a)*radius,.015*sin(b)
+
+
+def wheel_hardware():
+    spokes, trim, hub = map(Surface, ('spokes', 'trim', 'hub'))
+
+    # Turn a radial profile around the column. One mesh per finish.
+    def lathe(mesh, x, y, profile, steps=32):
+        def point(i, rz):
+            a = 2*pi*i/steps
+            r, z = rz
+            return x+r*cos(a), y+r*sin(a), z
+        for low, high in zip(profile, profile[1:]):
+            for i in range(steps):
+                mesh.quad(point(i, low), point(i+1, low),
+                          point(i+1, high), point(i, high))
+
+    lathe(hub, 0, 0, [(.032,-.17),(.032,-.034),(.022,-.031),(0,-.031)])
+    lathe(spokes, 0, 0, [(.052,-.034),(.052,-.029),(.025,-.029)])
+    lathe(trim, 0, 0, [(.026,-.030),(.026,-.027),(.023,-.027),(.023,-.031)])
+    for i in range(6):
+        a = pi/6+i*pi/3
+        x, y = .036*cos(a), .036*sin(a)
+        lathe(trim, x, y, [(.0044,-.029),(.0044,-.025),(.0024,-.025)], 12)
+        lathe(hub, x, y, [(.0024,-.025),(0,-.025)], 6)
+
+    for angle in (0, pi, 1.5*pi):
+        def edge(r, offset, z):
+            return (r*cos(angle)-offset*sin(angle),
+                    r*sin(angle)+offset*cos(angle), z)
+        # Sweep a tapered plate from the centre out to the grip.
+        stations = [(.036,.034,-.029),(.080,.018,-.019),(.16,.012,-.006)]
+        for left, right in zip(stations, stations[1:]):
+            r, w, z = left
+            t, v, h = right
+            spokes.quad(edge(r,-w,z), edge(t,-v,h), edge(t,v,h), edge(r,w,z))
+    for side in (-1,1):
+        x = side*.062
+        hub.quad((x-.021,-.042,-.020),(x+.021,-.042,-.020),
+                 (x+.021,.046,-.020),(x-.021,.046,-.020))
+        for y in (.034,-.030):
+            lathe(hub, x, y, [(.010,-.021),(.010,-.009),(0,-.009)], 16)
+    for mesh in spokes, trim, hub:
+        mesh.write()
 
 
 def wheels():
@@ -80,11 +123,14 @@ def wheels():
             x = .12*s
             tyre.quad(tyre_point(x,i),tyre_point(x,i+s),tyre_point(x,i+s,.002),tyre_point(x,i,.002))
     tyre.write()
-    rim = Surface('rim')
-    for i in range(40):
-        for j in range(8):
+    suede, stripe = Surface('rim'), Surface('stripe')
+    for i in range(100):
+        rim = stripe if i in (24,25) else suede
+        for j in range(12):
             rim.quad(rim_point(i,j),rim_point(i+1,j),rim_point(i+1,j+1),rim_point(i,j+1))
-    rim.write()
+    suede.write()
+    stripe.write()
+    wheel_hardware()
 
 
 if __name__ == '__main__':
