@@ -22,15 +22,20 @@ The program links against system libraries including GLFW, libc and libm. Use `l
 | Presets and automatic reduction | [detail](src/detail/module.ae) |
 | Centre line, curvature, noise, road projection, height and trunk grid | [stage](src/stage/module.ae) |
 | Throttle, automatic gearbox, springs, tyres, collision response and autopilot | [drive](src/drive/module.ae) |
-| Procedural road and forest meshes, signs, OpenGL road and leaf shaders | [forest](src/forest/module.ae) |
-| OpenGL driver pose and cockpit lighting | [cockpit](src/cockpit/module.ae) |
+| Procedural road and forest meshes, signs | [forest](src/forest/module.ae) |
+| Wet road, foliage and shader linking | [surfaces](src/surfaces/module.ae) |
+| Arm targets, driver pose and cockpit lighting | [cockpit](src/cockpit/module.ae), [cabinshader](src/cabinshader/module.ae) |
 | Live dashboard texture | [instruments](src/instruments/module.ae) |
 | Projected rain, blade motion and GPU refraction | [glass](src/glass/module.ae), [wiper](src/wiper/module.ae), [refraction](src/refraction/module.ae) |
 | Rear tyre spray | [spray](src/spray/module.ae) |
 | Offline geometry decoder, mesh simplification, tree and shrub projections | [tools/art.py](tools/art.py) |
 | Offline coupe bodywork, livery, rim and wheel meshes | [tools/coupe.py](tools/coupe.py) |
 
-The windscreen uses an Aether `fragment("rally_rain") quote` block. Its texture and numeric arguments become shader inputs. The glass module supplies the pane projection, sweep time, speed and display mode. The OpenGL road, foliage and driver programs still use GLSL strings.
+The windscreen uses an Aether `fragment("rally_rain") quote` block. Its texture and numeric arguments become shader inputs. The glass module supplies the pane projection, sweep time, speed and display mode.
+
+The mesh programs pair a typed `vertex(...) quote` with a `fragment(...) quote`. A struct carries the interpolated values between them. See `foliage()` for the smallest example and `@quotable` in the cabin shader for reusable bone rotations. At startup `surfaces.pair` checks the varyings with `gpu.link`, emits OpenGL 4.1 sources once per pair and frees the quote trees. Models share the generated sources. Ae3D supplies the matrices and textures, and the game updates pose and car uniforms by name.
+
+Run `./check-shaders.sh` to check the three mesh programs without a window. It verifies the named uniforms and writes the generated stages to `build/{foliage,road,driver}.{vert,frag}`. When installed, `glslangValidator` also compiles and links each pair. The game generates its own sources in memory and needs none of these files.
 
 The Aether scene, vector HUD and synthesizer use trailing blocks. Road sections use the mesh API directly, one batch per material per 96 m. Each section has its own bounds for frustum culling. Mature firs supply the collision trunks. Young firs, ferns and shrubs are decoration.
 
@@ -52,7 +57,7 @@ The engine caches parsed meshes under `build/cache/meshes` beside the game. Set 
 
 Press U to hide or restore the timing panel. Start with `RALLY_HUD=0` for clean screenshots. H still shows help and the instruments stay active.
 
-OpenGL uses dedicated GLSL programs for the road, foliage and cockpit. `RALLY_SHADERS=0` selects the standard ae3d materials. Vulkan also uses those materials and the static driver pose. `RALLY_VIEW=1` selects the camera closest to the repository cover. Shadows start off and Q toggles them. The forest cards themselves do not cast shadows. The rain volume is concentrated near the camera to reduce particle work.
+OpenGL uses dedicated GLSL programs for the road, foliage and cockpit. `RALLY_SHADERS=0` selects the standard ae3d materials. Vulkan also uses those materials and the static driver pose. `RALLY_VIEW=1` selects the camera closest to the repository cover. Q cycles the quality presets. Ultra and Maximum enable shadows. The forest cards themselves do not cast shadows. The rain volume is concentrated near the camera to reduce particle work.
 
 The OpenGL windscreen uses an Aether quoted screen pass with the projected pane basis. Set `RALLY_REFRACTION=0` for HUD drops, which are also used on Vulkan and with `RALLY_SHADERS=0`. The refraction pass currently samples the composite before FXAA. The mirrors use tinted glossy surfaces and the road uses an approximation of sky and canopy reflections.
 
