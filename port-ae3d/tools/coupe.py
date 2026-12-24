@@ -53,6 +53,35 @@ def shell():
             for j in range(7):
                 strip[j].quad(a[j],(a[j][0],a[7][1],a[j][2]),
                               (a[j+1][0],a[7][1],a[j][2]),a[j+1],reverse=side*end<0)
+    glass = Surface('windows')
+    for side in (-1,1):
+        glass.quad((side*.696,.906,-.965),(side*.663,1.434,-.376),
+                   (side*.663,1.434,.925),(side*.696,.906,1.42),reverse=side<0)
+    glass.quad((-.69,.905,-.967),(-.661,1.433,-.375),
+               (.661,1.433,-.375),(.69,.905,-.967))
+    glass.write()
+    # Apply the side graphics to the same wheel-arch profile as the body.
+    for side in (-1,1):
+        def decal(material, z, y, w, h, layer, skew=0):
+            def corner(dz, dy):
+                along = z+dz+skew*dy
+                x = side*(.866+.0023*along-.030*(y+dy-.29)+layer)
+                return x,y+dy,along
+            material.quad(corner(-w/2,-h/2),corner(-w/2,h/2),
+                          corner(w/2,h/2),corner(w/2,-h/2),reverse=side<0)
+        decal(paint,.075,.331,1.62,.132,.006)
+        decal(orange,.075,.416,1.62,.033,.008)
+        decal(orange,.55,.58,.16,.33,.008,.52)
+        decal(paint,.32,.58,.21,.33,.010,.52)
+        decal(paint,-.22,.595,.35,.284,.006)
+        decal(orange,-.22,.726,.35,.022,.008)
+        for x,y,w,h in [(-.066,.676,.11,.029),(-.025,.631,.028,.075),
+                        (-.066,.588,.11,.026),(-.107,.543,.028,.075),
+                        (-.066,.50,.11,.027),(.072,.676,.11,.029),
+                        (.108,.588,.03,.179)]:
+            decal(ivory,-.22-side*x,y,w,h,.010)
+        decal(paint,.105,.68,.104,.028,.006)
+        decal(paint,.189,.599,.009,.38,.006)
     # No. 27 tail plate.
     for x,y,w,h in [(-.06,.72,.09,.018),(-.024,.692,.018,.055),(-.06,.665,.09,.018),
                     (-.096,.637,.018,.055),(-.06,.61,.09,.018),(.061,.72,.09,.018),(.097,.665,.018,.11)]:
