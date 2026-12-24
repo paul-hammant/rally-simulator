@@ -57,11 +57,15 @@ def cockpit(name, faces, fields, spacing):
     pos = fields['position']
     uv = fields.get('uv', np.zeros((len(pos), 2)))
     normal = fields.get('aN', fields.get('aNR'))[:, :3]
-    keys = np.column_stack((np.floor(pos/spacing), np.floor(uv*16)))
+    keys = np.column_stack((np.floor(pos/spacing), np.floor(uv*(32 if name == "glove" else 16))))
     _, keep, remap = np.unique(keys, axis=0, return_index=True, return_inverse=True)
     triangles = remap.ravel()[faces]
     a,b,c = triangles.T
     triangles = triangles[(a!=b) & (b!=c) & (a!=c)]
+    if name == 'glove':
+        # Reject slivers that collapse at OBJ export precision.
+        p, q, r = np.round(pos[keep], 5)[triangles].transpose(1,0,2)
+        triangles = triangles[np.linalg.norm(np.cross(q-p,r-p),axis=1)>1e-10]
     with (OUT / (name+'.obj')).open('w') as out:
         np.savetxt(out, pos[keep], 'v %.5f %.5f %.5f')
         st = np.column_stack((uv[keep,0],1-uv[keep,1]))
@@ -136,7 +140,7 @@ if __name__ == '__main__':
     for file in ('driver','cabin'):
         for part, indices, fields in decode(file):
             name = part['name']
-            spacing = dict(body=.017, glove=.009, dash=.022, cage=.021, seat=.026, seal=.018, shell=.038)
+            spacing = dict(body=.017, glove=.007, dash=.022, cage=.021, seat=.026, seal=.018, shell=.038)
             cockpit(name, indices, fields, spacing[name])
             if name == 'body':
                 cockpit('posed', indices, fields, spacing[name])
