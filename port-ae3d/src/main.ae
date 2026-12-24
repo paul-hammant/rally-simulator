@@ -57,6 +57,7 @@ struct Rally {
     roads: ptr
     patches: ptr
     grove: *Grove
+    reflections: bool
     lens: *GpuShader
     lensProgram: *QuotedSpirv
     refracting: bool
@@ -224,6 +225,15 @@ update(state: ptr, go: *GameObject, delta: float) {
     tilt = core.quat_mul(core.quat_rotate(car.pitch, right), core.quat_rotate(-car.roll, core.vec3(0.0,0.0,1.0)))
     pose = core.quat_mul(yaw, tilt)
     if r.hooks != null { vkstage.car(r.hooks,center,core.vec3(-sin(car.yaw),0.0,-cos(car.yaw))) }
+    if r.reflections {
+        // Ae3D intersects a horizontal sheet. Follow the road crown at the
+        // visible wheel tracks, leaving the canopy fallback on steep grades.
+        ahead = 10.0
+        if r.view == 3 { ahead = -3.0 }
+        patch = stage.project(&r.track,car.x-ahead*sin(car.yaw),car.z-ahead*cos(car.yaw),car.index)
+        active = level > 0 && r.view <= 3
+        engine.set_ssr(e,active,patch.height-0.022,0.42)
+    }
     if list.size(r.roads) > 0 {
         for i in 0..list.size(r.roads) {
             road = list.get_raw(r.roads,i) as *Model
@@ -438,7 +448,11 @@ main() {
     r.patches = list.new()
     vk = core.text(os.getenv("AE3D_API")) == "vulkan" && core.env_int("RALLY_SHADERS",1) == 1
     if vk { r.hooks = rallyhooks.stage_hooks() }
-    if simple_gl { r.grove = scenery.build(e,&r.track) }
+    if simple_gl {
+        r.grove = scenery.build(e,&r.track)
+        r.reflections = core.env_int("RALLY_SSR",1) == 1
+        engine.quality_ssr(preset,r.reflections)
+    }
     forest.build(e,&r.track,simple_gl,r.roads,r.patches,r.hooks,r.grove)
     r.posed = simple_gl || vk
     if r.posed && core.env_int("RALLY_REFRACTION",1) == 1 {
