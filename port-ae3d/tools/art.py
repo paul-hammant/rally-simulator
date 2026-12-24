@@ -58,6 +58,11 @@ def cockpit(name, faces, fields, spacing):
     uv = fields.get('uv', np.zeros((len(pos), 2)))
     normal = fields.get('aN', fields.get('aNR'))[:, :3]
     keys = np.column_stack((np.floor(pos/spacing), np.floor(uv*(32 if name == "glove" else 16))))
+    if name in ('body', 'posed'):
+        # The camera sits inches from the visor. Preserve its separate
+        # layers, which would otherwise merge with the helmet shell.
+        head = fields['aW'][:,2] > .5
+        keys[head,0] = np.arange(head.sum()) + 10000
     _, keep, remap = np.unique(keys, axis=0, return_index=True, return_inverse=True)
     triangles = remap.ravel()[faces]
     a,b,c = triangles.T
