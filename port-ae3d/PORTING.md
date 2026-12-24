@@ -36,6 +36,8 @@ The optional `node test.cjs` compares the binary trace written by `build/check` 
 
 ## Rendering options
 
+Press U to hide or restore the timing panel. Start with `RALLY_HUD=0` for clean screenshots. H still shows help and the instruments stay active.
+
 OpenGL uses dedicated GLSL programs for the road, foliage and cockpit. `RALLY_SHADERS=0` selects the standard ae3d materials. Vulkan also uses those materials and the static driver pose. `RALLY_VIEW=1` selects the camera closest to the repository cover. Shadows start off and Q toggles them. The forest cards themselves do not cast shadows. The rain volume is concentrated near the camera to reduce particle work.
 
 See [GAPS.md](../GAPS.md) for dependency issues and [PROGRESS.md](PROGRESS.md) for remaining work.

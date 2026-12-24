@@ -39,6 +39,7 @@ struct Rally {
     wheel: ptr[4]
     view: int
     auto_drive: bool
+    hide_hud: bool
     help: bool
     muted: bool
     paused: bool
@@ -111,6 +112,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     }
     if input.pressed(keys,"pilot") { r.auto_drive = !r.auto_drive }
     if input.pressed(keys,"reset") { drive.reset(&r.sim,&r.track,r.sim.car.index) }
+    if input.pressed(keys,"hud") { r.hide_hud = !r.hide_hud }
     if input.pressed(keys,"help") { r.help = !r.help }
     if input.pressed(keys,"quality") { engine.set_shadows(e,!engine.shadows(e)) }
     if input.pressed(keys,"mute") { r.muted = !r.muted }
@@ -246,12 +248,14 @@ update(state: ptr, go: *GameObject, delta: float) {
         instruments.update(&r.display,e,car)
     }
     hudvg.draw(ui) {
-        panel(20.0,20.0,304.0,89.0) {
-            radius(5.0)
-            fill(dark)
-            text(16.0,8.0,24.0,"${instruments.speed_kmh(car.vx)} km/h    ${gear}    ${mode}") { colour(white) }
-            text(16.0,40.0,16.0,"${car.s as int} m    ${car.lap as int} s    LAST  ${car.last_lap as int} s") { colour(white) }
-            panel(16.0,70.0,car.rpm*0.034,5.0) { fill(gold) }
+        if !r.hide_hud || r.help {
+            panel(20.0,20.0,304.0,89.0) {
+                radius(5.0)
+                fill(dark)
+                text(16.0,8.0,24.0,"${instruments.speed_kmh(car.vx)} km/h    ${gear}    ${mode}") { colour(white) }
+                text(16.0,40.0,16.0,"${car.s as int} m    ${car.lap as int} s    LAST  ${car.last_lap as int} s") { colour(white) }
+                panel(16.0,70.0,car.rpm*0.034,5.0) { fill(gold) }
+            }
         }
         if r.profile || r.help {
             text(26.0,211.0,16.0,"${r.fps} FPS    ${r.hz} Hz") { colour(gold) }
@@ -260,7 +264,7 @@ update(state: ptr, go: *GameObject, delta: float) {
             panel(20.0,116.0,390.0,84.0) {
                 fill(dark)
                 text(14.0,9.0,16.0,"Arrows / WASD   Drive     Space   Handbrake") { colour(white) }
-                text(14.0,32.0,16.0,"C / 1-5   View     P   Pilot     R   Reset") { colour(white) }
+                text(14.0,32.0,16.0,"C / 1-5   View     P   Pilot     R   Reset    U   HUD") { colour(white) }
                 text(14.0,55.0,16.0,"M   Audio   H   Help   Enter   Pause   Q   Shadows") { colour(white) }
             }
         }
@@ -281,6 +285,7 @@ main() {
     engine.set_shadows(e,false)
     engine.set_exposure(e,0.22)
     r = Rally { auto_drive: true, view: core.env_int("RALLY_VIEW",3) }
+    r.hide_hud = core.env_int("RALLY_HUD",1) == 0
     r.profile = core.env_int("RALLY_PROFILE",0) == 1
     r.benchmark = core.env_int("RALLY_BENCH",0) == 1
     if r.benchmark {
@@ -429,6 +434,7 @@ main() {
     input.bind_key(keys,"slide",platform.KEY_SPACE)
     input.bind_key(keys,"pilot",platform.KEY_P)
     input.bind_key(keys,"reset",platform.KEY_R)
+    input.bind_key(keys,"hud",platform.KEY_U)
     input.bind_key(keys,"help",platform.KEY_H)
     input.bind_key(keys,"quality",platform.KEY_Q)
     input.bind_key(keys,"mute",platform.KEY_M)
