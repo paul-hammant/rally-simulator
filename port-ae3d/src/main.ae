@@ -38,6 +38,7 @@ struct Rally {
     driver: *Model
     glove: ptr[2]
     roads: ptr
+    patches: ptr
     lens: *GpuShader
     refracting: bool
     simple_gl: bool
@@ -207,6 +208,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     }
     // Explicit model visibility works on both GL and Vulkan.
     inside = inside_view(r.view)
+    forest.flatten(r.patches,center,car.yaw,ticks as float*drive.DT)
     spray.update(&r.wake,car,&r.track,r.time,!inside)
     wet = inside && r.lens != null && r.trial.variant != bench.NO_GLASS
     if wet != r.refracting {
@@ -330,7 +332,8 @@ main() {
     drive.reset(&r.sim,&r.track,0)
     simple_gl = core.text(os.getenv("AE3D_API")) == "opengl" && core.env_int("RALLY_SHADERS",1) == 1
     r.roads = list.new()
-    forest.build(e,&r.track,simple_gl,r.roads)
+    r.patches = list.new()
+    forest.build(e,&r.track,simple_gl,r.roads,r.patches)
     r.simple_gl = simple_gl
     if simple_gl && core.env_int("RALLY_REFRACTION",1) == 1 {
         // This ae3d GL revision leaves the composite on sampler 0 after FXAA.
@@ -538,5 +541,6 @@ main() {
     synth.mixer_free(r.mixer)
     scenedsl.release(race)
     list.free(objects)
+    forest.release(r.patches)
     list.free(r.roads)
 }

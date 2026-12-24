@@ -1,0 +1,20 @@
+// Closest distance from a plant's spread to the rotated coupe footprint.
+// Both crossing cards share one height, including when only a tip touches.
+extern fabs(x: float) -> float
+extern fmax(x: float, y: float) -> float
+extern sqrt(x: float) -> float
+
+pressure(dx: float, dz: float, sx: float, cz: float, radius: float) -> float {
+    across = fmax(0.0,fabs(dx*cz-dz*sx)-0.97)
+    along = fmax(0.0,fabs(dx*sx+dz*cz)-1.91)
+    gap = sqrt(across*across+along*along)-radius
+    if gap <= 0.0 { return 1.0 }
+    if gap >= 0.48 { return 0.0 }
+    t = gap/0.48
+    return 1.0-t*t*(3.0-2.0*t)
+}
+
+// Press down immediately, then recover over 1.25 simulation seconds.
+bend(previous: float, contact: float, dt: float) -> float {
+    return fmax(contact,previous-0.8*dt)
+}

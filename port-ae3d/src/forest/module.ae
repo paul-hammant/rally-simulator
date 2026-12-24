@@ -1,6 +1,9 @@
 // Each stretch is a handful of material batches with local bounds. A bend
 // behind the camera and a stand beyond the fog need no GPU submission.
 import std.list
+import std.heap
+import ae3d.geometry
+import brush
 import ae3d.core
 import ae3d.engine
 import stage
@@ -144,6 +147,83 @@ plant(m: *Model, p: Vec3, angle: float, half: float, height: float) {
     card(m,p,angle+core.PI*0.5,half,height)
 }
 
+// Four shrubs per metre in a 96 m section. Young firs have a separate
+// batch. The rigid trunks and their collision grid never enter this list.
+struct Patch {
+    model: *Model
+    count: int
+    active: bool
+    xmin: float
+    xmax: float
+    zmin: float
+    zmax: float
+    roots: Vec3[384]
+    height: float[384]
+    radius: float[384]
+    bent: float[384]
+}
+
+patch(patches: ptr, m: *Model) -> *Patch {
+    p = heap.new(Patch)
+    p.model = m
+    list.add_raw(patches,p as ptr)
+    return p
+}
+
+soft_plant(p: *Patch, root: Vec3, angle: float, half: float, height: float) {
+    i = p.count
+    p.roots[i] = root
+    p.height[i] = height
+    p.radius[i] = half
+    p.bent[i] = 0.0
+    p.count = i+1
+    if i == 0 || root.x < p.xmin { p.xmin = root.x }
+    if i == 0 || root.x > p.xmax { p.xmax = root.x }
+    if i == 0 || root.z < p.zmin { p.zmin = root.z }
+    if i == 0 || root.z > p.zmax { p.zmax = root.z }
+    plant(p.model,root,angle,half,height)
+}
+
+flatten(patches: ptr, center: Vec3, yaw: float, dt: float) {
+    sx = sin(yaw)
+    cz = cos(yaw)
+    for k in 0..list.size(patches) {
+        p = list.get_raw(patches,k) as *Patch
+        // Six metres covers the half diagonal, largest card and falloff.
+        if !p.active && (center.x < p.xmin-6.0 || center.x > p.xmax+6.0 ||
+                         center.z < p.zmin-6.0 || center.z > p.zmax+6.0) { continue }
+        p.active = false
+        for i in 0..p.count {
+            root = p.roots[i]
+            dx = root.x-center.x
+            dz = root.z-center.z
+            old = p.bent[i]
+            if old == 0.0 && dx*dx+dz*dz > 36.0 { continue }
+            amount = brush.bend(old,brush.pressure(dx,dz,sx,cz,p.radius[i]),dt)
+            if amount > 0.0 { p.active = true }
+            if amount == old { continue }
+            p.bent[i] = amount
+            // Each crossed quad keeps both bottom corners fixed. Always
+            // derive the top from those corners so recovery cannot drift.
+            mesh = p.model.mesh
+            y = root.y-0.04+p.height[i]*(1.0-amount)+0.055*amount
+            for j in 0..2 {
+                base = i*8+j*4
+                for end in 0..2 {
+                    x = geometry.mesh_pos_x(mesh,base+end)
+                    z = geometry.mesh_pos_z(mesh,base+end)
+                    geometry.mesh_set_pos(mesh,base+3-end,x,y,z)
+                }
+            }
+        }
+    }
+}
+
+release(patches: ptr) {
+    for i in 0..list.size(patches) { heap.free(list.get_raw(patches,i) as *Patch) }
+    list.free(patches)
+}
+
 sign_point(p: Vec3, side: Vec3, x: float, h: float) -> Vec3 {
     return core.vec3(p.x+side.x*x,p.y+h,p.z+side.z*x)
 }
@@ -191,7 +271,7 @@ finish(e: *Engine, m: *Model, name: string, texture: string = "", foliage: bool 
     engine.object(e,name,m)
 }
 
-build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr) {
+build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr) {
     posts = core.model_new()
     bands = core.model_new()
     fence = core.model_new()
@@ -204,6 +284,8 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr) {
         trees = core.model_new()
         shrubs = core.model_new()
         saplings = core.model_new()
+        low = patch(patches,shrubs)
+        young = patch(patches,saplings)
         stop = start+CHUNK
         if stop > t.n { stop = t.n }
         for i in start..stop {
@@ -221,7 +303,7 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr) {
                     seed = seed*16807%65521
                     f = seed as float/65521.0
                     p = point(t,i,side*(3.62+f*3.0))
-                    plant(shrubs,p,6.28*f,0.39+f*0.65,0.52+f*1.57)
+                    soft_plant(low,p,6.28*f,0.39+f*0.65,0.52+f*1.57)
                 }
                 // The lower canopy uses a separate sequence so changing
                 // its density never moves a collidable trunk.
@@ -230,7 +312,7 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr) {
                     p = point(t,i,side*(5.85+f*5.2))
                     if fabs(stage.project(t,p.x,p.z,i).lat) > 5.0 {
                         h = 2.5+f*4.1
-                        plant(saplings,p,f*6.28,0.40*h,h)
+                        soft_plant(young,p,f*6.28,0.40*h,h)
                     }
                 }
                 if i%2 == 0 {
