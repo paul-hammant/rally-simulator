@@ -16,6 +16,8 @@ Tested with Aether 0.1020.0, ae3d 92750efa and its aephysics checkout bc7ce26 on
 - **Rain cost and intensity are coupled.** At intensity 0.78, `weather.set` selects 82,400 streaks. A public count and extent setting independent of sky and road wetness would help on virtual GPUs. The port currently narrows the weather volume, sets the count to 6,200 and updates the particle model's draw count.
 - **Shader portability.** The simple foliage and wet-road programs use GLSL 4.10 through `core.shader_new`. The Vulkan path uses standard materials. A shared shader authoring path for these effects would simplify visual parity. This is a port limitation, not a confirmed backend defect.
 
+- **Scene colour in an OpenGL screen pass.** The quoted shader API has `gpu.bind_scene_color`. In this GL checkout, `draw_screen_pass` assigns sampler units without explicitly binding the requested scene image. The rally lens uses sampler zero with FXAA enabled, where the current renderer leaves its display-ready composite. This depends on pass ordering and replaces the FXAA output in the cockpit. A stable binding for the resolved frame would remove that dependency. Set `RALLY_REFRACTION=0` to use projected HUD drops instead.
+
 ## Aether 0.1020.0
 
 No confirmed compiler or runtime defect so far. The standalone executable uses the native Aether simulation. The JavaScript comparison is an optional development test.
