@@ -87,3 +87,13 @@ The two lock captures use a test build with the steering angle fixed at ±1.75 r
 The refraction pass tracks the last blade crossing on both strokes. A brief blur follows the rubber and curved streaks fade more slowly. These effects use the default OpenGL shaders. Vulkan and the standard-material fallback retain static posing and simple rain.
 
 In a 360-frame cockpit drive on virgl the first interval reported 36 FPS. The next five reported 59–60 FPS and physics stayed at 239–241 ticks/s.
+
+## Cutaway, controls and camera pass
+
+[Studio](shots/studio.png) · [Drop view](shots/drops.png)
+
+View 4 exposes steering links, moving dampers and springs. View 5 isolates windscreen drops. Chase follows the car over crests and the driver's view responds to steering. The sequential lever kicks with gear changes and the handbrake pivots with manual input.
+
+The 360-frame cockpit run on virgl began at 29–42 FPS on High. Automatic quality selected Medium and the last four intervals reported 50–53 FPS at 239–241 physics ticks/s. Controller checks use injected input. Physical gamepad testing remains open.
+
+The quoted windscreen shader adds a short radial blur at speed. Mirrors and road reflections remain approximations. The wiper sound could not be saved locally and is absent from this build.

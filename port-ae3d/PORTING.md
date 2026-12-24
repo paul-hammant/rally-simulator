@@ -17,6 +17,9 @@ The program links against system libraries including GLFW, libc and libm. Use `l
 | Area | Implementation |
 |---|---|
 | Scene, cameras, input, instrumentation, HUD and sound | [src/main.ae](src/main.ae) |
+| Cutaway and live suspension | [studio](src/studio/module.ae) |
+| Analog controls and camera response | [controller](src/controller/module.ae), [mount](src/mount/module.ae) |
+| Presets and automatic reduction | [detail](src/detail/module.ae) |
 | Centre line, curvature, noise, road projection, height and trunk grid | [stage](src/stage/module.ae) |
 | Throttle, automatic gearbox, springs, tyres, collision response and autopilot | [drive](src/drive/module.ae) |
 | Procedural road and forest meshes, signs, OpenGL road and leaf shaders | [forest](src/forest/module.ae) |
@@ -26,6 +29,8 @@ The program links against system libraries including GLFW, libc and libm. Use `l
 | Rear tyre spray | [spray](src/spray/module.ae) |
 | Offline geometry decoder, mesh simplification, tree and shrub projections | [tools/art.py](tools/art.py) |
 | Offline coupe bodywork, livery, rim and wheel meshes | [tools/coupe.py](tools/coupe.py) |
+
+The windscreen uses an Aether `fragment("rally_rain") quote` block. Its texture and numeric arguments become shader inputs. The glass module supplies the pane projection, sweep time, speed and display mode. The OpenGL road, foliage and driver programs still use GLSL strings.
 
 The Aether scene, vector HUD and synthesizer use trailing blocks. Road sections use the mesh API directly, one batch per material per 96 m. Each section has its own bounds for frustum culling. Mature firs supply the collision trunks. Young firs, ferns and shrubs are decoration.
 

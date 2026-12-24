@@ -25,3 +25,7 @@ Tested with Aether 0.1020.0, ae3d 92750efa and its aephysics checkout bc7ce26 on
 ## Aether 0.1020.0
 
 No confirmed compiler or runtime defect so far. The standalone executable uses the native Aether simulation. The JavaScript comparison is an optional development test.
+
+## Ae3D OpenGL quality
+
+- **Supersampling.** `renderer_set_render_scale` in `ae3d/gl/module.ae` clamps the scale to 0.25–1.0. The port uses 65% and 85% on Low and Medium. High through Maximum use native resolution and scale other effects, including vegetation range and rain density.

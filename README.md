@@ -18,7 +18,11 @@ The Debian x86-64 build runs the game and 240 Hz simulation in one native proces
 
 For a fresh build, place the repository beside `ae3d` with its `deps/aephysics` submodule initialized. Install Aether 0.1020.0, the engine's native development dependencies, Python 3, NumPy and Pillow with WebP support. Run `./port-ae3d/build.sh` or add `--quick` for an unoptimized development build. The build converts assets offline and runs native checks. Keep the generated `art/` and `resources/` directories beside the executable. It loads Debian system libraries including GLFW dynamically. No Node.js or Python interpreter is needed to play.
 
-The game starts on autopilot in chase view. Press an arrow or WASD to take over. Space pulls the handbrake, P toggles autopilot, R resets on the road, Enter pauses driving, M mutes, U toggles the HUD, H shows help and Q toggles shadows. C cycles the five views. Keys 1 through 5 select cabin, driver, chase, orbit and windshield.
+The game starts on autopilot in chase view. Press an arrow or WASD to take over. Space pulls the handbrake, P toggles autopilot, R resets on the road, Enter pauses driving, M mutes, U toggles the HUD, H shows help and Q cycles quality. C cycles the five views. Keys 1 through 5 select cabin, driver, chase, cutaway studio and windscreen drops. In the studio, drag with the left mouse button to orbit and scroll to zoom.
+
+On a gamepad, steer with the left stick, accelerate with the right trigger, brake with the left trigger and pull the handbrake with A or the right bumper. The bindings have been tested with injected inputs.
+
+Quality starts at High and drops after two slow 1.5-second intervals. Press Q to take manual control for the session. Set `RALLY_QUALITY=0` through `4` at launch to lock Low, Medium, High, Ultra or Maximum.
 
 ```sh
 RALLY_VIEW=1 RALLY_PROFILE=1 ./port-ae3d/build/rally
