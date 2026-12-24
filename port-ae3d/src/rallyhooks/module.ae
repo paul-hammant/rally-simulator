@@ -1,0 +1,106 @@
+// One set of Vulkan pipelines for the whole stage. The integer UV tiles
+// distinguish the meshes before the vertex hook restores their atlas UVs.
+// Leaf cards retain their original 0..1 UVs for the cutout depth pass.
+import std.quote
+import ae3d.lithooks
+import ae3d.lithooks (LitHooks)
+import ae3d.shaders.lit (HookVertex, HookSurface)
+import ae3d.shaderlib (vec2, vec3, vec4, zero_mat4, mul_m3, splat3, mix_v3, floor, floor_v2, fract, fract_v2, clamp, dot, sin, mix, smoothstep, abs, floor_v3)
+import cabinshader (helmet, sleeve, alignBone)
+import surfaces (wet_asphalt)
+
+const LEAVES = 0.0
+const ROAD = 2.0
+const DRIVER = 4.0
+const LEFT = 260.0
+const RIGHT = 520.0
+const DASH = 530.0
+const TRIM = 540.0
+
+stage_hooks() -> *LitHooks {
+    bodyBasis = zero_mat4()
+    leftBasis = zero_mat4()
+    rightBasis = zero_mat4()
+    headPose = splat3(0.0)
+    headShift = splat3(0.0)
+    elbowL = splat3(0.0)
+    elbowR = splat3(0.0)
+    wristL = splat3(0.0)
+    wristR = splat3(0.0)
+    cuffL = splat3(0.0)
+    cuffR = splat3(0.0)
+    hideHead = 0
+    vehicle = splat3(0.0)
+    forward = splat3(0.0)
+    return lithooks.hooks("rally_stage") {
+        vertex() quote | v: HookVertex | {
+            coords = v.uv
+            moved = v.position
+            kind = 0.0
+            if v.uv.x >= DRIVER {
+                kind = DRIVER
+                atlas = vec2(v.uv.x-DRIVER,v.uv.y)
+                code = floor_v2(atlas)
+                p = v.local
+                if code.x >= 512.0 {
+                    target = helmet(p,headPose,headShift)
+                    if hideHead != 0 { target = vec3(-0.385,1.10,0.22) }
+                    p = mix_v3(p,target,code.y/255.0)
+                } else {
+                    p = sleeve(p,code,elbowL,elbowR,wristL,wristR)
+                }
+                moved = moved+mul_m3(bodyBasis,p-v.local)
+                coords = fract_v2(atlas)
+            } else if v.uv.x > 1.0 {
+                kind = ROAD
+                coords = vec2(v.uv.x-ROAD,v.uv.y)
+            } else if v.uv.x < (-RIGHT) {
+                kind = v.uv.x
+                coords = vec2(0.0,0.0)
+            } else if v.uv.x < 0.0 {
+                kind = (-LEFT)
+                joint = vec3(0.01175,-0.02355779,0.07883917)
+                axis = vec3(0.0,-0.258819,0.965926)
+                d = v.local-joint
+                if v.uv.x >= (-LEFT) {
+                    weight = floor(v.uv.x-(-LEFT))/255.0
+                    moved = moved+mul_m3(leftBasis,alignBone(d,axis,cuffL)-d)*weight
+                } else {
+                    weight = floor(v.uv.x-(-RIGHT))/255.0
+                    moved = moved+mul_m3(rightBasis,alignBone(d,axis,cuffR)-d)*weight
+                }
+                coords = vec2(fract(v.uv.x),v.uv.y)
+            }
+            return HookVertex { position:moved, normal:v.normal, uv:coords, colour:v.colour, paint:v.paint,
+                local:v.local, origin:v.origin, extras:v.extras, eye:v.eye, time:v.time, wind:v.wind, data:vec4(v.local,kind) }
+        }
+        surface() quote | s: HookSurface | {
+            kind = s.data.w
+            albedo = s.albedo
+            sky = clamp(0.48+0.42*s.normal.y-0.12*s.normal.z,0.0,1.0)
+            fill = vec3(0.87,0.94,1.0)*(0.13+0.79*sky)
+            glow = albedo*fill
+            if abs(kind-ROAD)<0.5 {
+                road = wet_asphalt(s.uv,s.eye-s.position,albedo,s.normal.x,s.normal.z,albedo.y,s.eye,vehicle,forward)
+                glow = road*0.85
+                albedo = albedo*0.3
+            } else if abs(kind-LEAVES)<0.5 {
+                shade = 0.78+0.19*sin(0.46*s.position.x+0.29*s.position.z)
+                albedo = albedo*shade*mix(0.32,0.94,s.uv.y)*vec3(0.85,1.0,0.94)
+                glow = albedo*0.45
+            } else if abs(kind-(-LEFT))<0.5 {
+                albedo = mix_v3(splat3(dot(albedo,vec3(0.3,0.6,0.1))),albedo,0.6)*0.52
+                if s.uv.y > 1.5 { albedo = vec3(0.047,0.051,0.057) }
+                glow = (albedo+splat3(0.025))*fill
+            } else if abs(kind-(-DASH))<0.5 {
+                cell = floor_v3(vec3(s.data.x,s.data.y,s.data.z)*670.0)
+                grain = fract(52.982*fract(dot(cell,vec3(0.06711,0.00584,0.02137))))
+                seam = abs(s.data.z+0.565)
+                glow = fill*(0.10+0.04*grain)*(0.6+0.4*smoothstep(0.0006,0.003,seam))
+            } else if abs(kind-(-TRIM))<0.5 { glow = fill*0.062 }
+            return HookSurface { albedo:albedo, normal:s.normal, rough:s.rough, metal:s.metal,
+                emissive:s.emissive+glow, alpha:s.alpha, position:s.position, uv:s.uv,
+                colour:s.colour, eye:s.eye, time:s.time, data:s.data }
+        }
+    }
+}

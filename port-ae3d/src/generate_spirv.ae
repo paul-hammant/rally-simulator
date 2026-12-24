@@ -2,9 +2,11 @@
 import std.os
 import ae3d.quotegen
 import refraction
+import rallyhooks
 
 main() {
     g = quotegen.begin("src/rallyspirv/module.ae", "Rally Vulkan shaders")
     quotegen.add(g,"windscreen",refraction.create_lens())
+    quotegen.add_lit(g,"stage_program",rallyhooks.stage_hooks())
     os.exit(quotegen.finish(g))
 }
