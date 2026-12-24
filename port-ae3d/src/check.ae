@@ -2,6 +2,7 @@
 // against the original browser implementation.
 import drive
 import wiper
+import brush
 import stage
 extern fopen(path: string, mode: string) -> ptr
 extern fclose(file: ptr) -> int
@@ -19,6 +20,15 @@ sample(f: ptr, value: float) {
 }
 
 main() {
+    check(!wiper.touches(0.08*0.08),"spindle does not clear rain")
+    check(wiper.touches(0.09*0.09) && wiper.touches(0.66*0.66),"blade contact limits")
+    check(!wiper.touches(0.67*0.67),"outside blade tip")
+    check(brush.pressure(1.5,0.0,0.0,1.0,0.6)==1.0,"overhanging leaves")
+    check(brush.pressure(1.8,0.0,0.0,1.0,0.2)==0.0,"clear of door")
+    check(brush.pressure(1.8,0.0,1.0,0.0,0.2)==1.0,"rotated bonnet")
+    check(brush.bend(0.0,1.0,0.01)==1.0,"instant compression")
+    check(brush.bend(1.0,0.0,0.0)==1.0,"pause recovery")
+    check(brush.bend(1.0,0.0,1.3)==0.0,"fully recovered")
     check(wiper.cleared(2.6,1.45,wiper.angle(1.45),0.6),"drop stays cleared across upper reversal")
     check(wiper.cleared(0.3,2.6,wiper.angle(2.6),0.6),"drop stays cleared across lower reversal")
     check(!wiper.cleared(2.6,1.45,wiper.angle(1.45),0.03),"new drop after pass")
