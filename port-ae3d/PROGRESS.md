@@ -67,3 +67,13 @@ The old benchmark reset the rendering variant after the last measured pass, hidi
 | Chase | 46 | 32 | 53.8 | 49–59 | 239–241 |
 
 Both drives stayed above 30 FPS in every reported interval. Chase still falls short of a steady 60. These tests cover about half a minute per view. The previous synced run dropped below 2 FPS on the same virgl desktop. The default OpenGL executable now requests swap interval zero and uses the engine's 60 FPS cap. This can introduce tearing. Use `RALLY_VSYNC=1` to restore display sync.
+
+## Windscreen and verge clearance
+
+The [wiper assembly](shots/wiper.png) rotates about a fixed spindle 30 mm below the windscreen. A rubber edge, backing strip and linked carrier sweep the pane between 90 and 660 mm from the spindle. Both rain paths use the same circular sweep.
+
+| Compression disabled | Compression enabled |
+| --- | --- |
+| ![Shrubs through cabin](shots/verge-before.png) | ![Clear cabin](shots/verge-after.png) |
+
+These captures use a temporary test build parked on shrub 26 of the first section at the same wiper phase. The normal game always compresses shrubs and young firs that overlap the rotated car footprint. Their roots stay fixed and their height recovers over 1.25 simulation seconds. Mature trunks keep their original collision behaviour.
