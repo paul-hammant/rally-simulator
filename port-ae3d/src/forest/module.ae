@@ -77,11 +77,22 @@ void main(){
     float wet = texture(textureSampler,tex*.21).g;
     float pool = smoothstep(.075,.17,wet+.035*sin(tex.y*1.4+tex.x*7.));
     float grazing = pow(1.-clamp(abs(normalize(eye).y)+slope.x*.18,0.,1.),4.);
-    float sky = smoothstep(.0,.6,.68-abs(tex.x)+.17*sin(tex.y+slope.y));
+    // Break up the reflected canopy along the road. Water gathers in
+    // wheel paths and thins at the gravel boundary.
+    float verge = smoothstep(.72,.92,abs(tex.x)+.11*slope.x);
+    float path = 1.-smoothstep(.035,.14,abs(abs(tex.x)-.255+.024*sin(tex.y)));
+    pool = clamp(pool+.24*path-.6*verge,0.,1.);
+    float canopy = .12*sin(2.7*tex.y)+.07*sin(7.3*tex.y+4.*slope.y);
+    float sky = smoothstep(.0,.66,.73-abs(tex.x)+canopy+.32*slope.x);
     vec3 shine = mix(vec3(.05,.075,.065),vec3(.42,.51,.56),sky);
-    vec3 road = mix(stone*.6,shine,grazing*(.18+.68*pool));
+    vec3 road = mix(stone*.68,shine,grazing*(.14+.70*pool));
+    road = mix(road,stone*vec3(.69,.54,.38),verge*.62);
     vec2 offset = (viewPos-eye-vehicle).xz;
     vec2 local = vec2(dot(offset,forward.zx*vec2(1.,-1.)),dot(offset,forward.xz));
+    float rear = local.y+1.90;
+    float dx = abs(local.x)-.54+.18*slope.x;
+    float lamp = exp(-18.*dx*dx-1.8*rear*rear);
+    road += vec3(.19,.009,.002)*lamp*pool;
     float contact = 1.-smoothstep(.76,1.18,length(local/vec2(1.04,2.12)));
     road *= 1.-.86*contact;
     colour = vec4(mix(road,vec3(.28,.33,.36),smoothstep(12.,100.,length(eye))),1.);
@@ -236,6 +247,8 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr) {
                 }
             }
         }
+        core.model_matte(earth,0.27,0.34,0.21)
+        core.model_matte(gravel,0.45,0.43,0.38)
         core.model_set_pbr(road,0.05,0.23)
         core.model_set_clearcoat(road,0.65,0.12)
         core.material_set_normal_path(road.material,"art/asphalt_n.png")
