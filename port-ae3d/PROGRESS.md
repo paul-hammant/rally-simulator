@@ -109,3 +109,15 @@ Compared the last frames of two `RALLY_BENCH=1 RALLY_HUD=0` runs on virgl, befor
 The windscreen uses the same Aether quote on both backends. Vulkan now runs lit hooks for the driver, gloves, cabin, asphalt and vegetation. The ten generated SPIR-V stages passed validation. The optimized OpenGL build passed all five camera checks, including the lower cockpit check.
 
 In a single llvmpipe session, switching through all five views showed the wet road, tail lamp glow, driver in the studio and wiper streaks. The dashboard and parts of the car were black. Software Vulkan ran at 1–4 FPS in this test. Keep OpenGL selected for driving. See [GAPS.md](../GAPS.md) for reproduction details.
+
+## OpenGL forest, cockpit and rain
+
+The [forest view](shots/forest-detail.png) shows instanced timber, stones and grass. All four plant species have close and middle distance meshes and eight distinct, populated distant views.
+
+The [cockpit view](shots/canopy-light.png) uses four estimates of exterior light from tree coverage. Switching SSR on at High changed the road in matched benchmark captures. The reflection plane follows road height but cannot match every slope. See [GAPS.md](../GAPS.md) for both limitations.
+
+The [glass diagnostic](shots/wind-trails.png) shows outward-moving rain trails. Travel continues across lap boundaries and freezes on pause. All 18,705 physics samples matched the JavaScript reference within tolerance.
+
+On Chromebook virgl at 960 × 540 the optimized run recorded 239–241 physics ticks per second. Adaptive quality stepped down from High through Medium to Low, reaching 51 FPS in the final two intervals.
+
+The optimized OpenGL executable passed all five smoke-test views under Xvfb, including the lower cockpit brightness check.

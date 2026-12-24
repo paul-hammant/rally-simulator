@@ -80,6 +80,8 @@ The program links against system libraries including GLFW, libc and libm. Use `l
 | Centre line, curvature, noise, road projection, height and trunk grid | [stage](port-ae3d/src/stage/module.ae) |
 | Throttle, automatic gearbox, springs, tyres, collision response and autopilot | [drive](port-ae3d/src/drive/module.ae) |
 | Procedural road and forest meshes, signs | [forest](port-ae3d/src/forest/module.ae) |
+| Roadside scans and distance-based plant selection | [scenery](port-ae3d/src/scenery/module.ae) |
+| Canopy shade at the four window openings | [daylight](port-ae3d/src/daylight/module.ae) |
 | Wet road, foliage and shader linking | [surfaces](port-ae3d/src/surfaces/module.ae) |
 | Arm targets, driver pose and cockpit lighting | [cockpit](port-ae3d/src/cockpit/module.ae), [cabinshader](port-ae3d/src/cabinshader/module.ae) |
 | Live dashboard texture | [instruments](port-ae3d/src/instruments/module.ae) |
@@ -93,11 +95,15 @@ The Aether scene, vector HUD and synthesizer use trailing blocks. Road sections 
 
 #### OpenGL shaders
 
-The windscreen uses an Aether `fragment("rally_rain") quote` block. Its texture and numeric arguments become shader inputs. The glass module supplies the pane projection, sweep time, speed and display mode.
+The windscreen uses an Aether `fragment("rally_rain") quote` block. Its texture and numeric arguments become shader inputs. The glass module supplies the pane projection, sweep time, speed, cumulative travel and display mode. The driver simulation integrates travel at 240 Hz independently of lap distance. On unswept glass, beads follow rays from below the scuttle. On swept glass, the last blade crossing still controls clearing, smear and regrowth.
 
-The mesh programs pair a typed `vertex(...) quote` with a `fragment(...) quote`. A struct carries the interpolated values between them. See `foliage()` for the smallest example and `@quotable` in the cabin shader for reusable bone rotations. At startup `surfaces.pair` checks the varyings with `gpu.link`, emits OpenGL 4.1 sources once per pair and frees the quote trees. Models share the generated sources. Ae3D supplies the matrices and textures, and the game updates pose and car uniforms by name.
+The mesh programs pair a typed `vertex(...) quote` with a `fragment(...) quote`. A struct carries the interpolated values between them. See `specimen()` for the smallest example and `@quotable` in the cabin shader for reusable bone rotations. At startup `surfaces.pair` checks the varyings with `gpu.link`, emits OpenGL 4.1 sources once per pair and frees the quote trees. Models share the generated sources. Ae3D supplies the matrices and textures, and the game updates pose and car uniforms by name.
 
-Run `./check-shaders.sh` to check the three mesh programs without a window. It verifies the named uniforms and writes the generated stages to `build/{foliage,road,driver}.{vert,frag}`. When installed, `glslangValidator` also compiles and links each pair. OpenGL generates its own sources in memory and needs none of these files.
+Run `./check-shaders.sh` to check the four mesh programs and the windscreen without a window. It verifies the named uniforms and writes the generated stages to `build/{verge,atlas,road,driver}.{vert,frag}` and `build/windscreen.frag`. When installed, `glslangValidator` also compiles and links each pair. OpenGL generates its own sources in memory and needs none of these files.
+
+The offline converter reads the original scans, including boulders, stumps, fallen trunks and grass clumps. Plant distance selects a detailed mesh, a lighter mesh, or a camera-facing quad with eight baked angles. The quality preset sets the switch distances. Grass, ferns, shrubs and saplings compress under the car. New decorative props have their own random sequence and do not enter the collision grid.
+
+Cabin lighting samples tree coverage towards the upper and lower windscreen and both side windows. The vertex shader weights these estimates by projected area, orientation and sill height. The browser used a separate exterior image for these samples, so the native version does not capture every passing object's colour.
 
 #### Vulkan shaders
 
@@ -127,7 +133,9 @@ Press U to hide or restore the timing panel. Start with `RALLY_HUD=0` for clean 
 
 OpenGL uses GLSL generated from Aether quotes for the road, foliage and cockpit. `RALLY_SHADERS=0` selects the standard ae3d materials. Set `AE3D_API=vulkan` to try the experimental Vulkan hooks. Software Mesa can render the dashboard and parts of the car black. `RALLY_VIEW=1` selects the camera closest to the repository cover. Q cycles the quality presets. Ultra and Maximum enable shadows. The forest cards themselves do not cast shadows. The rain volume is concentrated near the camera to reduce particle work.
 
-The OpenGL windscreen uses an Aether quoted screen pass with the projected pane basis. Set `RALLY_REFRACTION=0` for HUD drops on either backend. They are also used with `RALLY_SHADERS=0`. The refraction pass currently samples the composite before FXAA. The mirrors use tinted glossy surfaces and the road uses an approximation of sky and canopy reflections.
+The OpenGL windscreen uses an Aether quoted screen pass with the projected pane basis. Set `RALLY_REFRACTION=0` for HUD drops on either backend. They are also used with `RALLY_SHADERS=0`. The refraction pass currently samples the composite before FXAA. The mirrors use tinted glossy surfaces.
+
+Medium and higher presets enable Ae3D screen-space reflections on the wet road in OpenGL driving views. The reflection plane follows the road height ahead in the cabin and just behind the car in chase view. The approximate sky and canopy shading remains on slopes and where screen data is missing. Use `RALLY_SSR=0` for a comparison or to reduce GPU work.
 
 See [GAPS.md](GAPS.md) for dependency issues and [PROGRESS.md](port-ae3d/PROGRESS.md) for remaining work.
 

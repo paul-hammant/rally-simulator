@@ -12,6 +12,9 @@ Tested with Aether 0.1020.0, ae3d 92750efa and its aephysics checkout bc7ce26 on
 
 ## ae3d rendering
 
+- **Wet-road reflection plane.** Ae3D's SSR pass accepts one horizontal road height. This stage has changing gradients, camber and a crown. We update the plane height each frame and use the procedural canopy shading outside its tolerance. A surface mask and per-pixel normals would make the reflection follow the entire road.
+- **Exterior light samples.** The browser samples a separate image of the exterior for cabin lighting. The port estimates four samples from tree coverage. A resolved exterior texture accessible to the cabin material would also let nearby signs and the road tint the light. This is a limitation of the current single-view integration.
+
 - **OpenGL camera masks.** Assigning the painted shell to render layer 2 and calling `core.camera_set_hidden_layers(cam,4)` left the paint across the dashboard in OpenGL. In this checkout Vulkan calls `core.model_hidden_by` and the GL draw path has no corresponding check. The port toggles the relevant models' `visible` fields directly on both backends.
 - **Rain cost and intensity are coupled.** At intensity 0.78, `weather.set` selects 82,400 streaks. A public count and extent setting independent of sky and road wetness would help on virtual GPUs. The port currently narrows the weather volume, sets the count to 6,200 and updates the particle model's draw count.
 - **Vulkan hook pipeline cost.** Ae3D’s `vkhooks.pipes_for` keys pipelines by hook object. An early cabin test using four hook objects exceeded 4 GiB RSS on llvmpipe. Sharing one hook across the driver, cabin, road and vegetation reduced peak RSS to 2,743,388 KiB in a five-view run. The port encodes the mesh type in UV tiles because it needs per-model data on non-instanced draws.
