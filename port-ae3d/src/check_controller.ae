@@ -1,0 +1,34 @@
+import controller
+import drive
+import ae3d.input
+extern exit(code: int)
+
+check(ok: bool, label: string) {
+    if !ok { println("FAIL ${label}") exit(1) }
+}
+
+main() {
+    keys = input.new(null)
+    controller.bind(keys)
+    input.inject_pad_axis(keys,input.PAD_LEFT_X,0.05,true)
+    input.poll(keys)
+    u = Controls { steer:1.0 }
+    controller.read(keys,&u)
+    check(!u.analog && u.steer == 1.0,"stick drift overrides keyboard")
+    input.inject_pad_axis(keys,input.PAD_LEFT_X,0.5,true)
+    input.inject_pad_axis(keys,input.PAD_RIGHT_TRIGGER,0.75,true)
+    input.inject_pad_axis(keys,input.PAD_LEFT_TRIGGER,0.25,true)
+    input.inject_button(keys,input.PAD_A,true)
+    input.poll(keys)
+    controller.read(keys,&u)
+    check(u.analog && u.steer < -0.378 && u.steer > -0.380,"steering curve")
+    check(u.throttle == 0.75 && u.brake == 0.25 && u.handbrake,"triggers and A")
+    input.inject_button(keys,input.PAD_A,false)
+    input.inject_button(keys,input.PAD_RIGHT_BUMPER,true)
+    input.inject_pad_axis(keys,input.PAD_LEFT_X,-1.0,true)
+    input.poll(keys)
+    controller.read(keys,&u)
+    check(u.steer == 1.0 && u.handbrake,"full lock and bumper")
+    input.free(keys)
+    println("Controller checks passed")
+}

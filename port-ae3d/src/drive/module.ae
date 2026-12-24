@@ -30,6 +30,7 @@ struct Controls {
     brake: float
     handbrake: bool
     raw: bool
+    analog: bool
 }
 
 struct Vehicle {
@@ -281,6 +282,7 @@ advance(sim: *Simulation, t: *Track, seconds: float, manual: Controls, auto_driv
     for tick in 0..ticks {
         u = manual
         if auto_drive { u = pilot(t,&sim.car) }
+        else if manual.analog { sim.steering = 0.0 }
         else {
             rate = DT*3.0
             if manual.steer == 0.0 { rate = DT*4.5 }

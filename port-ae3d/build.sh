@@ -16,5 +16,7 @@ python3 tools/art.py
 python3 tools/coupe.py
 ae build src/check.ae -o build/check
 ./build/check
+ae build src/check_controller.ae --quick -o build/check_controller
+./build/check_controller
 ae build src/main.ae "$@" -o build/rally.next
 mv build/rally.next build/rally

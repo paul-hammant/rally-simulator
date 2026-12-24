@@ -6,6 +6,7 @@ import drive
 import forest
 import spray
 import studio
+import controller
 import bench
 import cockpit
 import instruments
@@ -119,7 +120,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     if input.held(keys,"right") || input.held(keys,"d") { controls.steer = controls.steer-1.0 }
     if input.held(keys,"gas") || input.held(keys,"w") { controls.throttle = 1.0 }
     if input.held(keys,"brake") || input.held(keys,"s") { controls.brake = 1.0 }
-    controls.handbrake = input.held(keys,"slide")
+    controller.read(keys,&controls)
     if controls.steer != 0.0 || controls.throttle > 0.0 || controls.brake > 0.0 || controls.handbrake {
         r.auto_drive = false
     }
@@ -604,6 +605,7 @@ main() {
     input.bind_key(keys,"s",platform.KEY_S)
     input.bind_key(keys,"d",platform.KEY_D)
     input.bind_key(keys,"slide",platform.KEY_SPACE)
+    controller.bind(keys)
     input.bind_key(keys,"pilot",platform.KEY_P)
     input.bind_key(keys,"reset",platform.KEY_R)
     input.bind_key(keys,"hud",platform.KEY_U)
