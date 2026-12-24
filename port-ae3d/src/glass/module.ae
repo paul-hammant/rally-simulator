@@ -1,4 +1,5 @@
 import wiper
+import ae3d.gpu
 import ae3d.core
 import ae3d.hud
 import ae3d.hudvg
@@ -27,7 +28,7 @@ project(g: *Pane, x: float, y: float) -> Vec4 {
     return core.vec4((1.0+px/w)*g.half_w,(1.0-py/w)*g.half_h,0.0,w)
 }
 
-draw(ui: *Hud, view: int, time: float, cam: *Camera, center: Vec3, pose: Quat) {
+draw(ui: *Hud, view: int, time: float, cam: *Camera, center: Vec3, pose: Quat, lens: *GpuShader) {
     h = hud.screen_height(ui)
     vp = core.camera_view_projection(cam)
     start = core.v3_add(center,core.quat_apply(pose,core.vec3(0.0,0.905,-0.93)))
@@ -46,27 +47,35 @@ draw(ui: *Hud, view: int, time: float, cam: *Camera, center: Vec3, pose: Quat) {
     base = project(&g,0.10,sill)
     mid = project(&g,0.10+0.37*cos(blade),sill+0.27*sin(blade))
     tip = project(&g,0.10+0.66*cos(blade),sill+0.47*sin(blade))
-    shade = hud.style(hud.rgba(0.19,0.28,0.32,0.38))
-    highlight = hud.style(hud.rgba(0.9,0.97,1.0,0.55))
-    seed = 2731
-    for i in 0..320 {
-        seed = (seed*16807) % 65521
-        x = seed as float/65521.0*1.32-0.66
-        seed = (seed*16807) % 65521
-        y = sill+(0.76-sill)*seed as float/65521.0
-        dx = x-0.10
-        dy = (y-sill)*0.66/0.47
-        a = atan2(dy,dx)
-        // Stagger births and clear each drop on the next blade pass.
-        age = time*0.93 + (i*109 % 467) as float/467.0
-        age = (age-floor(age))/0.93
-        edge = 0.67-0.15*y
-        if y < 0.77 && x > -edge && x < edge && (dx*dx+dy*dy > 0.4356 || !wiper.cleared(a,time,blade,age)) {
-            p = project(&g,x,y)
-            if p.w > 0.05 {
-                size = (0.75 + age*2.2)*h/720.0
-                hud.circle(ui,p.x,p.y,size,shade)
-                hud.circle(ui,p.x,p.y-size*0.4,size*0.48,highlight)
+    if lens != null {
+        _o = gpu.set_vec3(lens,"origin",g.origin.x,g.origin.y,g.origin.w)
+        _a = gpu.set_vec3(lens,"across",g.across.x,g.across.y,g.across.w)
+        _u = gpu.set_vec3(lens,"up",g.up.x,g.up.y,g.up.w)
+        _t = gpu.set_float(lens,"seconds",time)
+        _s = gpu.set_float(lens,"sill",sill)
+    } else {
+        shade = hud.style(hud.rgba(0.19,0.28,0.32,0.38))
+        highlight = hud.style(hud.rgba(0.9,0.97,1.0,0.55))
+        seed = 2731
+        for i in 0..320 {
+            seed = (seed*16807) % 65521
+            x = seed as float/65521.0*1.32-0.66
+            seed = (seed*16807) % 65521
+            y = sill+(0.76-sill)*seed as float/65521.0
+            dx = x-0.10
+            dy = (y-sill)*0.66/0.47
+            a = atan2(dy,dx)
+            // Stagger births and clear each drop on the next blade pass.
+            age = time*0.93 + (i*109 % 467) as float/467.0
+            age = (age-floor(age))/0.93
+            edge = 0.60-0.21*y
+            if y < 0.77 && x > -edge && x < edge && (dx*dx+dy*dy > 0.4356 || !wiper.cleared(a,time,blade,age)) {
+                p = project(&g,x,y)
+                if p.w > 0.05 {
+                    size = (0.75 + age*2.2)*h/720.0
+                    hud.circle(ui,p.x,p.y,size,shade)
+                    hud.circle(ui,p.x,p.y-size*0.4,size*0.48,highlight)
+                }
             }
         }
     }

@@ -1,0 +1,54 @@
+// Invert the clip-space basis of the actual pane for each fragment.
+// The drop field stays glued to the glass as the car moves.
+import std.quote
+import ae3d.gpu
+import ae3d.gpu (GpuShader, fragment)
+import ae3d.shaderlib (vec2, vec3, vec4, Texture, texture, sin, cos, abs, floor, fract, smoothstep, atan2)
+
+rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, sill: float) -> *GpuShader {
+    return fragment("rally_rain") quote | uv: vec2 | {
+        clearPixel = texture(screen,uv)
+        nx = uv.x*2.0-1.0
+        ny = uv.y*2.0-1.0
+        a = across.x-nx*across.z
+        b = up.x-nx*up.z
+        c = across.y-ny*across.z
+        d = up.y-ny*up.z
+        ex = nx*origin.z-origin.x
+        ey = ny*origin.z-origin.y
+        det = a*d-b*c
+        if abs(det)<0.00001 { return clearPixel }
+        x = (ex*d-ey*b)/det
+        y = (ey*a-ex*c)/det
+        if y<sill || y>0.76 || abs(x)>0.60-0.21*y { return clearPixel }
+        gx = x*36.0
+        gy = y*36.0
+        cell = floor(gx)+floor(gy)*73.0
+        noise = fract(sin(cell*13.19)*7391.0)
+        u = fract(gx)-0.15-0.7*noise
+        v = fract(gy)-0.15-0.7*fract(noise*71.0)
+        age = fract(seconds*0.93+noise*23.0)/0.93
+        radius = 0.037+age*0.083
+        r2 = (u*u+v*v*0.78)/(radius*radius)
+        if r2>1.0 { return clearPixel }
+        dx = x-u/36.0-0.10
+        dy = (y-v/36.0-sill)*0.66/0.47
+        if dx*dx+dy*dy<0.4356 {
+            angle = atan2(dy,dx)
+            first = 1.475-1.265*cos((seconds-age)*2.73182)-angle
+            last = 1.475-1.265*cos(seconds*2.73182)-angle
+            turn = floor(seconds/1.15)
+            peak = 1.475-1.265*cos(turn*3.141593)-angle
+            if first*last<=0.0 || (turn*1.15>seconds-age && first*peak<=0.0) { return clearPixel }
+        }
+        bent = texture(screen,uv-vec2(u*0.12,v*0.20))
+        edge = 1.0-0.38*smoothstep(0.48,1.0,r2)
+        sparkle = 0.55*smoothstep(0.36,0.83,v/radius)
+        return vec4(vec3(bent.x*edge+sparkle,bent.y*edge+sparkle,bent.z*edge+sparkle),1.0)
+    }
+}
+
+create_lens() -> *GpuShader {
+    zero = vec3(0.0,0.0,0.0)
+    return rain(Texture {image:null},zero,zero,zero,0.0,0.0)
+}

@@ -8,6 +8,8 @@ import bench
 import cockpit
 import instruments
 import glass
+import refraction
+import ae3d.gpu
 import std.list
 import ae3d.core
 import ae3d.engine
@@ -33,6 +35,8 @@ struct Rally {
     driver: *Model
     glove: ptr[2]
     roads: ptr
+    lens: *GpuShader
+    refracting: bool
     simple_gl: bool
     display: Display
     steering: *Model
@@ -192,6 +196,12 @@ update(state: ptr, go: *GameObject, delta: float) {
     }
     // Explicit model visibility works on both GL and Vulkan.
     inside = inside_view(r.view)
+    wet = inside && r.lens != null && r.trial.variant != bench.NO_GLASS
+    if wet != r.refracting {
+        if wet { engine.set_screen_pass(e,r.lens,null) }
+        else { engine.set_screen_pass(e,null,null) }
+        r.refracting = wet
+    }
     for i in 0..3 {
         panel_model = r.outside[i] as *Model
         panel_model.visible = !inside
@@ -242,7 +252,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     if inside {
         if r.trial.variant != bench.NO_GLASS {
             before = platform.time()
-            glass.draw(ui,r.view,r.time,cam,center,pose)
+            glass.draw(ui,r.view,r.time,cam,center,pose,r.lens)
             if r.benchmark { bench.glass(&r.trial,before) }
         }
         instruments.update(&r.display,e,car)
@@ -299,6 +309,11 @@ main() {
     r.roads = list.new()
     forest.build(e,&r.track,simple_gl,r.roads)
     r.simple_gl = simple_gl
+    if simple_gl && core.env_int("RALLY_REFRACTION",1) == 1 {
+        // This ae3d GL revision leaves the composite on sampler 0 after FXAA.
+        engine.set_post(e,true,false,1.0,0.0)
+        r.lens = refraction.create_lens()
+    }
     suit = "art/body.obj"
     if simple_gl { suit = "art/posed.obj" }
     race = scene() {
@@ -452,6 +467,7 @@ main() {
     engine.run(e)
     if r.display.id != 0 { engine.texture_free(e,r.display.id) }
     engine.free(e)
+    if r.lens != null { gpu.shader_free(r.lens) }
     synth.mixer_free(r.mixer)
     scenedsl.release(race)
     list.free(objects)
