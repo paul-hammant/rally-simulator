@@ -84,7 +84,7 @@ The program links against system libraries including GLFW, libc and libm. Use `l
 | Throttle, automatic gearbox, springs, tyres, collision response and autopilot | [drive](port-ae3d/src/drive/module.ae) |
 | Procedural road and forest meshes, signs | [forest](port-ae3d/src/forest/module.ae) |
 | Roadside scans and distance-based plant selection | [scenery](port-ae3d/src/scenery/module.ae) |
-| Canopy shade at the four window openings | [daylight](port-ae3d/src/daylight/module.ae) |
+| Exterior capture and canopy shade | [exterior](port-ae3d/src/exterior/module.ae), [daylight](port-ae3d/src/daylight/module.ae) |
 | Wet road, foliage and shader linking | [surfaces](port-ae3d/src/surfaces/module.ae) |
 | Arm targets, driver pose and cockpit lighting | [cockpit](port-ae3d/src/cockpit/module.ae), [cabinshader](port-ae3d/src/cabinshader/module.ae) |
 | Live dashboard texture | [instruments](port-ae3d/src/instruments/module.ae) |
@@ -106,7 +106,9 @@ Run `./check-shaders.sh` to check the four mesh programs and the windscreen with
 
 The offline converter reads the original scans, including boulders, stumps, fallen trunks and grass clumps. Plant distance selects a detailed mesh, a lighter mesh, or a camera-facing quad with eight baked angles. The quality preset sets the switch distances. Grass, ferns, shrubs and saplings compress under the car. New decorative props have their own random sequence and do not enter the collision grid.
 
-Cabin lighting samples tree coverage towards the upper and lower windscreen and both side windows. The vertex shader weights these estimates by projected area, orientation and sill height. The browser used a separate exterior image for these samples, so the native version does not capture every passing object's colour.
+On OpenGL High and above, views 1–3 share a 192 × 96 exterior camera. It looks along the car heading with a level horizon and a 90° vertical field of view. It refreshes every 0.16 seconds of simulation time or sooner after a sharp turn. The port hides the car, studio and rain streaks during capture, then restores visibility. The scenery batches include plants visible to either camera on capture frames. Bending and collision still update independently of visibility.
+
+The camera image stays on the GPU. Ae3D supplies its texture through the unused emissive slot of the quoted materials. The port unbinds that slot during capture so the picture never samples itself. The cabin vertex shader combines four colour samples with the stage's tree coverage, adjusted for window area, orientation and sill height. The left and right samples come from the edges of the wide forward image. Lower qualities use the coverage estimates alone.
 
 #### Vulkan shaders
 
@@ -124,6 +126,8 @@ OpenGL requests a zero swap interval and uses Ae3D's frame clock to limit presen
 
 The build runs [native checks](port-ae3d/src/check.ae). Run `./smoke.sh` on a desktop or `xvfb-run -a ./smoke.sh` on a virtual display for five camera captures. The smoke test uses Pillow to check contrast, distinguish views and detect a black lower cockpit. Each bounded run must create a fresh PNG. For software Vulkan on Debian with Mesa, select the installed lavapipe driver explicitly if Xvfb lacks DRI3.
 
+Run `xvfb-run -a ./check-exterior.sh` to compare three fixed first frames. The check measures the dashboard with exterior light off and on, then checks that adding the asphalt reflection changes the road and leaves the dashboard alone.
+
 The optional `node test.cjs` compares the binary trace written by `build/check` with the original game.js physics. It tests every centre-line sample, surface heights, two autopilot laps and manual runs. Height probes include points 25 cm along each tangent and points directly on segment boundaries. A last-bit change on the boundary can select the adjacent tangent, so the boundary checks report their own error in millimetres and enforce a 4 mm tolerance. The native collision test supplies its own trunk because the browser's headless physics fixture has no scenery.
 
 Run `./profile.sh` on the desktop to measure 1,800 frames each in the cabin and chase views, with the first interval reported separately. The script saves the raw output in `build/profile-1.log` and `build/profile-3.log`. Set `AE3D_FRAMES` for shorter or longer trials.
@@ -138,7 +142,9 @@ OpenGL uses GLSL generated from Aether quotes for the road, foliage and cockpit.
 
 The OpenGL windscreen uses an Aether quoted screen pass with the projected pane basis. Set `RALLY_REFRACTION=0` for HUD drops on either backend. They are also used with `RALLY_SHADERS=0`. The refraction pass currently samples the composite before FXAA. The door mirrors and helmet visor share the quoted `woods` function in [cabinshader](port-ae3d/src/cabinshader/module.ae). It draws procedural fir silhouettes, ground and sky along the reflected view direction. Vehicle travel scrolls the trees. Neither surface shows a live rear camera feed. The fourth driver weight identifies the visor on helmet vertices. The converter preserves this flag in UV tile 513 and uses tile 512 for helmet paint.
 
-Medium and higher presets enable Ae3D screen-space reflections on the wet road in OpenGL driving views. The reflection plane follows the road height ahead in the cabin and just behind the car in chase view. The approximate sky and canopy shading remains on slopes and where screen data is missing. Use `RALLY_SSR=0` for a comparison or to reduce GPU work.
+Medium and higher presets enable Ae3D screen-space reflections in OpenGL driving views. The horizontal plane follows the road height ahead of the car or just behind it in chase view. Use `RALLY_SSR=0` to isolate the other reflections.
+
+On High and above the asphalt shader also reflects the exterior camera image. It projects a reflected viewing ray using the local crown, longitudinal slope and asphalt normal map. The effect fades at the gravel boundary and the edge of the capture. It approximates distant objects and can misplace nearby ones. Use `RALLY_GLOSS=0` to omit this layer, `RALLY_EXTERIOR=0` to disable the entire secondary view, or `RALLY_EXTERIOR=2` to inspect the captured image in the top left.
 
 See [GAPS.md](GAPS.md) for dependency issues and [PROGRESS.md](port-ae3d/PROGRESS.md) for remaining work.
 

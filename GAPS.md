@@ -1,6 +1,6 @@
 # Rally port dependency gaps
 
-Tested on Linux with Aether 0.1025.0 and two Ae3D revisions, each with its pinned aephysics. The optimized build used `92750efa` with `0e868de`. The development build used `1044cb50` with `a60db27`. Both passed all five OpenGL camera checks. The port uses `ae3d.hud` directly and has no AetherUI dependency. The Vulkan and virgl measurements below are historical.
+Tested on Linux with Aether 0.1025.0, Ae3D `42be86e1` and pinned aephysics `a60db27`. The port uses `ae3d.hud` directly and has no AetherUI dependency. The Vulkan and virgl measurements below are historical.
 
 ## Aether
 
@@ -12,7 +12,7 @@ Tested on Linux with Aether 0.1025.0 and two Ae3D revisions, each with its pinne
 
 ## Ae3D rendering
 
-- **Wet-road reflection plane.** Ae3D's SSR pass accepts one horizontal road height. This stage has changing gradients, camber and a crown. We update the plane height each frame and use the procedural canopy shading outside its tolerance. A surface mask and per-pixel normals would make the reflection follow the entire road.
+- **Wet-road reflection plane.** Ae3D's SSR pass accepts one horizontal road height. This stage has changing gradients, camber and a crown. The port updates the plane height each frame. On High and above a separate material reflection follows the actual road normals. The engine SSR pass itself still needs a surface mask and per-pixel normals to trace nearby objects along the whole road.
 - **Cloud history in an OpenGL view.** At Ae3D `42be86e1`, rendering a second camera with rain and positive cloud cover crashes in `gl_render_clouds` at `gl/module.ae:7585`. The secondary view swaps in null cloud texture and framebuffer arrays. [The exterior capture](port-ae3d/src/exterior/module.ae) temporarily sets cloud cover to zero around `engine.view_render`, restoring it for the main view. The OpenGL view texture is accessible through the material emissive slot.
 
 - **OpenGL camera masks.** Assigning the painted shell to render layer 2 and calling `core.camera_set_hidden_layers(cam,4)` left the paint across the dashboard in OpenGL. In this checkout Vulkan calls `core.model_hidden_by` and the GL draw path has no corresponding check. The port toggles the relevant models' `visible` fields directly on both backends.

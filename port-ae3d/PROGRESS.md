@@ -129,3 +129,11 @@ The native mixer now plays wind with forward speed and blade friction with the c
 The OpenGL door mirrors and visor reflect a moving procedural forest. In a fixed-camera offscreen test of the emitted driver shader, advancing travel by six metres changed 21,279 pixels on a convex mirror test mesh and 15,740 on the imported visor at 360 × 180. Resetting travel reproduced both initial images exactly. Rebuild the posed mesh to pick up the visor flag when updating from an older build.
 
 All five optimized OpenGL views passed the smoke test. The [driver view](shots/door-mirror.png) shows the left mirror at the edge of the windscreen.
+
+## High quality on Chromebook OpenGL
+
+Aether 0.1025.0, Ae3D `42be86e1`, aephysics `a60db27`, virgl on Mesa Intel ADL GT2, requested window 960 × 540. The optimized pre-change cockpit ran at 33.0 FPS over 11 one-second intervals following startup. The eight-pass development benchmark isolated individual drawing costs. The full-scene readings varied between runs, so small differences do not establish a GPU speedup. Hiding the dashboard consistently made the scene slower.
+
+The [exterior preview](shots/exterior-preview.png) shows the shared texture used in the cabin and on the road. The fixed-frame test measured a mean absolute channel change of 9.02 on the dashboard and 7.95 on the asphalt on llvmpipe. Toggling the asphalt layer alone left the dashboard unchanged. The port keeps the full 240 Hz simulation, with 18,705 reference samples within tolerance.
+
+After camera culling and the exterior lighting and road changes, the optimized 600-frame High drive averaged 33.6 FPS in the cockpit (30–35 after startup) and 27.6 in chase (26–30). Turning off either the secondary view or screen-space reflection alone still left chase below 30 FPS on average.
