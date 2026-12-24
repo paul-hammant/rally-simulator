@@ -1,0 +1,26 @@
+import ae3d.core
+import ae3d.gpu
+import ae3d.geometry
+import ae3d.lithooks
+import rallyhooks
+import rallyspirv
+
+// Offset the integer UV tile once, before upload. Keep each glove's
+// weights private even if the asset loader shared their source mesh.
+attach(m: *Model, hook: *LitHooks, tile: float) {
+    if tile != rallyhooks.LEAVES {
+        if core.model_mesh_users(m) > 1 { core.model_set_mesh(m,geometry.mesh_clone(m.mesh)) }
+        for i in 0..geometry.mesh_vertex_count(m.mesh) {
+            u = tile
+            if tile >= -rallyhooks.RIGHT { u = u+geometry.mesh_u(m.mesh,i) }
+            geometry.mesh_set_uv(m.mesh,i,u,geometry.mesh_v(m.mesh,i))
+        }
+    }
+    lithooks.attach(m,hook,rallyspirv.stage_program())
+}
+
+car(hook: *LitHooks, center: Vec3, forward: Vec3) {
+    ps = lithooks.surface_of(hook)
+    _c = gpu.set_vec3(ps,"vehicle",center.x,center.y,center.z)
+    _f = gpu.set_vec3(ps,"forward",forward.x,forward.y,forward.z)
+}

@@ -5,6 +5,9 @@ import std.heap
 import ae3d.geometry
 import brush
 import surfaces
+import ae3d.lithooks
+import vkstage
+import rallyhooks
 import ae3d.core
 import ae3d.engine
 import stage
@@ -185,7 +188,7 @@ finish(e: *Engine, m: *Model, name: string, texture: string = "", foliage: bool 
     engine.object(e,name,m)
 }
 
-build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr) {
+build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *LitHooks) {
     posts = core.model_new()
     bands = core.model_new()
     fence = core.model_new()
@@ -261,6 +264,11 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr) {
             core.model_set_shader(shrubs,cards)
             list.add_raw(roads,road as ptr)
             core.model_set_shader(road,asphalt)
+        } else if hook != null {
+            vkstage.attach(road,hook,rallyhooks.ROAD)
+            vkstage.attach(trees,hook,rallyhooks.LEAVES)
+            vkstage.attach(saplings,hook,rallyhooks.LEAVES)
+            vkstage.attach(shrubs,hook,rallyhooks.LEAVES)
         }
         finish(e,road,"Wet asphalt","asphalt")
         finish(e,gravel,"Shoulders","gravel")

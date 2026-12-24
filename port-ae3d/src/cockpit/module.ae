@@ -1,6 +1,27 @@
-// Lightweight GL cockpit lighting. The driver uses the original shoulder,
+// Cabin pose inputs for both renderers. The driver uses the original shoulder,
 // elbow and wrist rest positions and the skin weights baked by tools/art.py.
 import ae3d.core
+import ae3d.lithooks
+import ae3d.gpu
+
+joint_input(m: *Model, name: string, value: Vec3) {
+    hook = core.model_lit_hooks(m) as *LitHooks
+    if hook == null { core.model_set_uniform_vec3(m,name,value) }
+    else { _set = gpu.set_vec3(lithooks.vertex_of(hook),name,value.x,value.y,value.z) }
+}
+
+sync_basis(m: *Model, name: string) {
+    hook = core.model_lit_hooks(m) as *LitHooks
+    if hook == null { return }
+    core.model_sync_transform(m)
+    _set = gpu.set_mat4(lithooks.vertex_of(hook),name,&m.model_matrix)
+}
+
+hide_helmet(m: *Model, hidden: int) {
+    hook = core.model_lit_hooks(m) as *LitHooks
+    if hook == null { core.model_set_uniform_int(m,"hideHead",hidden) }
+    else { _set = gpu.set_int(lithooks.vertex_of(hook),"hideHead",hidden) }
+}
 
 shade(shader: Shader, m: *Model, kind: int) {
     core.model_set_shader(m,shader)
@@ -50,12 +71,17 @@ pose_hand(driver: *Model, glove: *Model, hand: int, steer: float) {
     }
     twist = core.quat_rotate(turn,y)
     core.model_set_rotation(glove,core.quat_mul(core.quat_rotate(angle,z),twist))
-    core.model_set_uniform_vec3(glove,"cuff",core.quat_apply(core.quat_conjugate(twist),back))
+    axis_name = "cuff"
+    if core.model_lit_hooks(glove) != null {
+        if hand == 0 { sync_basis(glove,"leftBasis") axis_name = "cuffL" }
+        else { sync_basis(glove,"rightBasis") axis_name = "cuffR" }
+    }
+    joint_input(glove,axis_name,core.quat_apply(core.quat_conjugate(twist),back))
     if hand == 1 {
-        core.model_set_uniform_vec3(driver,"elbowR",elbow)
-        core.model_set_uniform_vec3(driver,"wristR",wrist)
+        joint_input(driver,"elbowR",elbow)
+        joint_input(driver,"wristR",wrist)
     } else {
-        core.model_set_uniform_vec3(driver,"elbowL",elbow)
-        core.model_set_uniform_vec3(driver,"wristL",wrist)
+        joint_input(driver,"elbowL",elbow)
+        joint_input(driver,"wristL",wrist)
     }
 }

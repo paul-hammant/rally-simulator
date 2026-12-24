@@ -12,6 +12,9 @@ import detail
 import bench
 import cockpit
 import cabinshader
+import rallyhooks
+import vkstage
+import ae3d.lithooks
 import instruments
 import glass
 import wiper
@@ -54,7 +57,8 @@ struct Rally {
     lens: *GpuShader
     lensProgram: *QuotedSpirv
     refracting: bool
-    simple_gl: bool
+    posed: bool
+    hooks: *LitHooks
     display: Display
     blade: *Model
     shifter: *Model
@@ -216,6 +220,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     yaw = core.quat_rotate(car.yaw, up)
     tilt = core.quat_mul(core.quat_rotate(car.pitch, right), core.quat_rotate(-car.roll, core.vec3(0.0,0.0,1.0)))
     pose = core.quat_mul(yaw, tilt)
+    if r.hooks != null { vkstage.car(r.hooks,center,core.vec3(-sin(car.yaw),0.0,-cos(car.yaw))) }
     if list.size(r.roads) > 0 {
         for i in 0..list.size(r.roads) {
             road = list.get_raw(r.roads,i) as *Model
@@ -241,9 +246,10 @@ update(state: ptr, go: *GameObject, delta: float) {
     core.model_set_rotation(r.blade,core.quat_rotate(wiper.angle(r.time),core.vec3(0.0,0.0,1.0)))
     wheel_angle = stage.clamp(car.steer*4.2,-1.75,1.75)+r.motion.vibration
     core.model_set_rotation(r.steering,core.quat_rotate(wheel_angle,core.vec3(0.0,0.0,1.0)))
-    if r.simple_gl {
-        core.model_set_uniform_vec3(r.driver,"headPose",core.vec3(r.motion.nod,r.motion.look-0.06,r.motion.lean))
-        core.model_set_uniform_vec3(r.driver,"headShift",core.vec3(r.motion.x*1.6,r.motion.y*1.6,0.0))
+    if r.posed {
+        cockpit.sync_basis(r.driver,"bodyBasis")
+        cockpit.joint_input(r.driver,"headPose",core.vec3(r.motion.nod,r.motion.look-0.06,r.motion.lean))
+        cockpit.joint_input(r.driver,"headShift",core.vec3(r.motion.x*1.6,r.motion.y*1.6,0.0))
         for i in 0..2 {
             cockpit.pose_hand(r.driver,r.glove[i] as *Model,i,wheel_angle)
         }
@@ -285,11 +291,11 @@ update(state: ptr, go: *GameObject, delta: float) {
         interior = r.cabin[i] as *Model
         interior.visible = (inside || (r.rig.active && (i == 1 || i == 2))) && r.trial.variant != bench.NO_INTERIOR
     }
-    first_person = r.simple_gl && r.view == 2
-    if r.simple_gl {
+    first_person = r.posed && r.view == 2
+    if r.posed {
         hide_head = 0
         if first_person { hide_head = 1 }
-        core.model_set_uniform_int(r.driver,"hideHead",hide_head)
+        cockpit.hide_helmet(r.driver,hide_head)
     }
     r.driver.visible = (first_person || r.view == 1 || r.view == 4 || r.view == 5) && r.trial.variant != bench.NO_DRIVER
     for i in 0..2 {
@@ -416,10 +422,11 @@ main() {
     simple_gl = core.text(os.getenv("AE3D_API")) == "opengl" && core.env_int("RALLY_SHADERS",1) == 1
     r.roads = list.new()
     r.patches = list.new()
-    forest.build(e,&r.track,simple_gl,r.roads,r.patches)
-    r.simple_gl = simple_gl
     vk = core.text(os.getenv("AE3D_API")) == "vulkan" && core.env_int("RALLY_SHADERS",1) == 1
-    if (simple_gl || vk) && core.env_int("RALLY_REFRACTION",1) == 1 {
+    if vk { r.hooks = rallyhooks.stage_hooks() }
+    forest.build(e,&r.track,simple_gl,r.roads,r.patches,r.hooks)
+    r.posed = simple_gl || vk
+    if r.posed && core.env_int("RALLY_REFRACTION",1) == 1 {
         // This ae3d GL revision leaves the composite on sampler 0 after FXAA.
         engine.set_post(e,true,false,1.0,0.0)
         r.lens = refraction.create_lens()
@@ -431,7 +438,7 @@ main() {
     }
     suit = "art/body.obj"
     gloves = "art/glove.obj"
-    if simple_gl { suit = "art/posed.obj" gloves = "art/gauntlet.obj" }
+    if r.posed { suit = "art/posed.obj" gloves = "art/gauntlet.obj" }
     race = scene() {
         sun(0.35,0.8,0.5)
         shell = group("Rally coupe") {
@@ -650,6 +657,13 @@ main() {
         r.rig.room = room.model as *Model
     }
     if scenedsl.errors(race) > 0 { println(scenedsl.error(race)) exit(1) }
+    if vk {
+        vkstage.attach(r.driver,r.hooks,rallyhooks.DRIVER)
+        vkstage.attach(r.glove[0] as *Model,r.hooks,-rallyhooks.LEFT)
+        vkstage.attach(r.glove[1] as *Model,r.hooks,-rallyhooks.RIGHT)
+        vkstage.attach(r.cabin[0] as *Model,r.hooks,-rallyhooks.DASH)
+        for i in 1..5 { vkstage.attach(r.cabin[i] as *Model,r.hooks,-rallyhooks.TRIM) }
+    }
     if simple_gl {
         lighting = cabinshader.lighting()
         cockpit.shade(lighting,r.cabin[0] as *Model,3)
@@ -698,6 +712,7 @@ main() {
     engine.run(e)
     if r.display.id != 0 { engine.texture_free(e,r.display.id) }
     engine.free(e)
+    if vk { lithooks.hooks_free(r.hooks) }
     if r.lens != null { gpu.shader_free(r.lens) }
     synth.mixer_free(r.mixer)
     scenedsl.release(race)
