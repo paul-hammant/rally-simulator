@@ -5,7 +5,7 @@ import ae3d.gpu
 import ae3d.gpu (GpuShader, fragment)
 import ae3d.shaderlib (vec2, vec3, vec4, Texture, texture, sin, cos, abs, floor, fract, smoothstep, atan2, acos, min, sqrt, exp, rgb)
 
-rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivotY: float, dropsOnly: float) -> *GpuShader {
+rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivotY: float, dropsOnly: float, speed: float) -> *GpuShader {
     return fragment("rally_rain") quote | uv: vec2 | {
         clearPixel = texture(screen,uv)
         nx = uv.x*2.0-1.0
@@ -24,6 +24,13 @@ rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivo
         if dropsOnly<0.5 && (y>0.76 || abs(x)>0.60-0.21*y) { return clearPixel }
         // Invert the cosine sweep on both strokes. Each point on the
         // pane has its own last crossing, even close to a reversal.
+        // Short radial exposure inside the pane. Keep the drops sharp.
+        if dropsOnly<0.5 && speed>8.0 {
+            ray = (uv-vec2(0.5,0.54))*(0.009*smoothstep(8.0,42.0,speed))
+            mid = rgb(texture(screen,uv-ray))
+            endSample = rgb(texture(screen,uv-ray*2.0))
+            clearPixel = vec4(rgb(clearPixel)*0.50+mid*0.32+endSample*0.18,1.0)
+        }
         wetPixel = clearPixel
         wx = x-0.10
         wy = y-pivotY
@@ -84,5 +91,5 @@ rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivo
 
 create_lens() -> *GpuShader {
     zero = vec3(0.0,0.0,0.0)
-    return rain(Texture {image:null},zero,zero,zero,0.0,0.0,0.0)
+    return rain(Texture {image:null},zero,zero,zero,0.0,0.0,0.0,0.0)
 }

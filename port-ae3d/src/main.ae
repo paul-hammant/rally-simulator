@@ -30,6 +30,7 @@ import ae3d.synth
 import ae3d.scenedsl
 import ae3d.scenedsl (scene, sun, group, model, cube, quad, sphere, scale3, position, rotate, matte, glossy, material, texture, surface, emissive)
 
+extern exp(x: float) -> float
 extern sin(x: float) -> float
 extern cos(x: float) -> float
 extern exit(code: int)
@@ -53,6 +54,11 @@ struct Rally {
     simple_gl: bool
     display: Display
     blade: *Model
+    shifter: *Model
+    handLever: *Model
+    previousGear: int
+    kick: float
+    pull: float
     steering: *Model
     wheel: ptr[4]
     lamps: ptr[6]
@@ -190,6 +196,20 @@ update(state: ptr, go: *GameObject, delta: float) {
     center = core.vec3(car.x, car.y, car.z)
     up = core.vec3(0.0,1.0,0.0)
     right = core.vec3(1.0,0.0,0.0)
+    stepSeconds = ticks as float*drive.DT
+    if car.gear != r.previousGear {
+        if r.previousGear > 0 {
+            r.kick = 0.22
+            if car.gear < r.previousGear { r.kick = -0.22 }
+        }
+        r.previousGear = car.gear
+    }
+    targetPull = 0.0
+    if controls.handbrake && !r.auto_drive { targetPull = 0.38 }
+    r.pull = targetPull+(r.pull-targetPull)*exp(-21.0*stepSeconds)
+    core.model_set_rotation(r.shifter,core.quat_rotate(r.kick,right))
+    core.model_set_rotation(r.handLever,core.quat_rotate(r.pull,right))
+    r.kick = r.kick*exp(-9.0*stepSeconds)
     yaw = core.quat_rotate(car.yaw, up)
     tilt = core.quat_mul(core.quat_rotate(car.pitch, right), core.quat_rotate(-car.roll, core.vec3(0.0,0.0,1.0)))
     pose = core.quat_mul(yaw, tilt)
@@ -318,7 +338,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     if inside {
         if r.trial.variant != bench.NO_GLASS {
             before = platform.time()
-            glass.draw(ui,r.time,cam,center,pose,r.lens,r.view == 5)
+            glass.draw(ui,r.time,cam,center,pose,r.lens,r.view == 5,car.vx)
             if r.benchmark { bench.glass(&r.trial,before) }
         }
         instruments.update(&r.display,e,car)
@@ -470,6 +490,18 @@ main() {
             r.cabin[3] = seal_part.model
             shell_part = model("art/shell.obj") { matte(0.038,0.042,0.045) }
             r.cabin[4] = shell_part.model
+            stick = group("Sequential shifter") {
+                position(0.02,0.42,-0.10)
+                cube(1.0) { position(0.0,0.10,0.0) scale3(0.018,0.20,0.018) glossy(0.48,0.49,0.51) }
+                sphere(0.023,16,10) { position(0.0,0.20,0.0) glossy(0.10,0.11,0.12) }
+            }
+            r.shifter = stick.model as *Model
+            lever = group("Hydraulic handbrake") {
+                position(0.115,0.42,-0.13)
+                cube(1.0) { position(0.0,0.08,0.0) scale3(0.016,0.16,0.025) glossy(0.31,0.34,0.35) }
+                cube(1.0) { position(0.0,0.21,0.0) scale3(0.032,0.10,0.036) matte(0.60,0.034,0.012) }
+            }
+            r.handLever = lever.model as *Model
             driver = model(suit) {
                 material() { texture("art/driver_c.png") surface("roughness",0.5) }
             }

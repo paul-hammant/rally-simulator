@@ -24,7 +24,7 @@ project(g: *Pane, x: float, y: float) -> Vec4 {
     return core.vec4((1.0+px/w)*g.half_w,(1.0-py/w)*g.half_h,0.0,w)
 }
 
-draw(ui: *Hud, time: float, cam: *Camera, center: Vec3, pose: Quat, lens: *GpuShader, drops_only: bool) {
+draw(ui: *Hud, time: float, cam: *Camera, center: Vec3, pose: Quat, lens: *GpuShader, drops_only: bool, speed: float) {
     h = hud.screen_height(ui)
     vp = core.camera_view_projection(cam)
     start = core.v3_add(center,core.quat_apply(pose,core.vec3(0.0,0.905,-0.93)))
@@ -40,6 +40,7 @@ draw(ui: *Hud, time: float, cam: *Camera, center: Vec3, pose: Quat, lens: *GpuSh
     if lens != null {
         mode = 0.0
         if drops_only { mode = 1.0 }
+        _speed = gpu.set_float(lens,"speed",speed)
         _mode = gpu.set_float(lens,"dropsOnly",mode)
         _o = gpu.set_vec3(lens,"origin",g.origin.x,g.origin.y,g.origin.w)
         _a = gpu.set_vec3(lens,"across",g.across.x,g.across.y,g.across.w)
