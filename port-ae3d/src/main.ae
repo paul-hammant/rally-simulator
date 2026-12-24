@@ -186,7 +186,12 @@ update(state: ptr, go: *GameObject, delta: float) {
     core.model_set_rotation(r.blade,core.quat_rotate(wiper.angle(r.time),core.vec3(0.0,0.0,1.0)))
     wheel_angle = stage.clamp(car.steer*4.2,-1.75,1.75)
     core.model_set_rotation(r.steering,core.quat_rotate(wheel_angle,core.vec3(0.0,0.0,1.0)))
-    if r.simple_gl { core.model_set_uniform_float(r.driver,"steerAngle",wheel_angle) }
+    if r.simple_gl {
+        core.model_set_uniform_float(r.driver,"steerAngle",wheel_angle)
+        for i in 0..2 {
+            cockpit.pose_hand(r.driver,r.glove[i] as *Model,i,wheel_angle)
+        }
+    }
     for i in 0..4 {
         wheel = r.wheel[i] as *Model
         x = -0.76 + (i % 2) as float * 1.52
@@ -224,10 +229,16 @@ update(state: ptr, go: *GameObject, delta: float) {
         interior = r.cabin[i] as *Model
         interior.visible = (inside || r.view == 4) && r.trial.variant != bench.NO_INTERIOR
     }
-    r.driver.visible = (r.view == 1 || r.view == 4) && r.trial.variant != bench.NO_DRIVER
+    first_person = r.simple_gl && r.view == 2
+    if r.simple_gl {
+        hide_head = 0
+        if first_person { hide_head = 1 }
+        core.model_set_uniform_int(r.driver,"hideHead",hide_head)
+    }
+    r.driver.visible = (first_person || r.view == 1 || r.view == 4) && r.trial.variant != bench.NO_DRIVER
     for i in 0..2 {
         hand = r.glove[i] as *Model
-        hand.visible = inside
+        hand.visible = inside || r.view == 4
     }
     if r.view == 5 { eye = core.vec3(0.0,1.10,-0.36) }
     if r.view == 3 {
@@ -341,7 +352,8 @@ main() {
         r.lens = refraction.create_lens()
     }
     suit = "art/body.obj"
-    if simple_gl { suit = "art/posed.obj" }
+    gloves = "art/glove.obj"
+    if simple_gl { suit = "art/posed.obj" gloves = "art/gauntlet.obj" }
     race = scene() {
         sun(0.35,0.8,0.5)
         shell = group("Rally coupe") {
@@ -460,7 +472,7 @@ main() {
                         side = (hand*2-1) as float
                         angle = 0.35
                         if hand == 0 { angle = core.PI-0.42 }
-                        glove = model("art/glove.obj") {
+                        glove = model(gloves) {
                             position(0.168*cos(angle),0.168*sin(angle),0.0)
                             rotate(0.0,0.0,angle*180.0/core.PI)
                             scale3(1.0,side,1.0)

@@ -52,12 +52,37 @@ def decode(name):
     assert offset == len(data)
 
 
+def wrist_liner(out, start):
+    # The sleeve ends inside an open gauntlet. Add a dark knit lining
+    # around the join, skinned with the same wrist weight as the cuff.
+    rig = json.loads((SRC/'driver.json').read_text())['arm']
+    axis = np.array(rig['WA'])
+    x = np.array([1.,0.,0.])
+    y = np.cross(axis,x)
+    rings = [(.058,.026,.031),(.102,.036,.045),(.114,.039,.049),
+             (.12,.040,.048),(.124,.039,.046),(.15,.041,.044),(.17,.037,.038)]
+    count = 20
+    for along, width, depth in rings:
+        for a in np.arange(count)*(2*np.pi/count):
+            n = np.cos(a)*x+np.sin(a)*y
+            v = rig['WR']+along*axis+width*np.cos(a)*x+(depth*np.sin(a)-.003)*y
+            out.write('v %.6f %.6f %.6f\n' % tuple(v))
+            out.write('vt 255.0 2.0\n')
+            out.write('vn %.5f %.5f %.5f\n' % tuple(n))
+    for ring in range(len(rings)-1):
+        base = start+ring*count
+        for i in range(count):
+            a,b = base+i,base+(i+1)%count
+            for face in ((a,b,b+count),(a,b+count,a+count)):
+                out.write('f '+' '.join(f'{v}/{v}/{v}' for v in face)+'\n')
+
+
 def cockpit(name, faces, fields, spacing):
     # Keep UV seams when merging vertices inside a small spatial cell.
     pos = fields['position']
     uv = fields.get('uv', np.zeros((len(pos), 2)))
     normal = fields.get('aN', fields.get('aNR'))[:, :3]
-    keys = np.column_stack((np.floor(pos/spacing), np.floor(uv*(32 if name == "glove" else 16))))
+    keys = np.column_stack((np.floor(pos/spacing), np.floor(uv*(32 if name in ('glove', 'gauntlet') else 16))))
     if name in ('body', 'posed'):
         # The camera sits inches from the visor. Preserve its separate
         # layers, which would otherwise merge with the helmet shell.
@@ -71,13 +96,16 @@ def cockpit(name, faces, fields, spacing):
         # The cabin donor has a wider and taller window surround than
         # this coupe. Keep the door liners inside our roof and glazing.
         triangles = triangles[pos[keep][triangles,1].max(axis=1)<.919]
-    if name == 'glove':
+    if name in ('glove', 'gauntlet'):
         # Reject slivers that collapse at OBJ export precision.
         p, q, r = np.round(pos[keep], 5)[triangles].transpose(1,0,2)
         triangles = triangles[np.linalg.norm(np.cross(q-p,r-p),axis=1)>1e-10]
     with (OUT / (name+'.obj')).open('w') as out:
         np.savetxt(out, pos[keep], 'v %.5f %.5f %.5f')
         st = np.column_stack((uv[keep,0],1-uv[keep,1]))
+        if name == 'gauntlet':
+            # The palm grips the wheel. Only the cuff follows the forearm.
+            st[:,0] = np.clip(st[:,0],0,.9999)+np.rint(fields['aW'][keep,0]*255)
         if name == 'posed':
             # Integer UV tiles carry the two weights and side flag to the
             # custom vertex program. The ordinary body OBJ keeps plain UVs.
@@ -92,6 +120,9 @@ def cockpit(name, faces, fields, spacing):
         np.savetxt(out, normal[keep], 'vn %.4f %.4f %.4f')
         for a,b,c in triangles+1:
             out.write(f'f {a}/{a}/{a} {b}/{b}/{b} {c}/{c}/{c}\n')
+
+        if name == 'gauntlet':
+            wrist_liner(out,len(keep)+1)
 
 
 def foliage(name, meshes, width, height):
@@ -159,6 +190,8 @@ if __name__ == '__main__':
             name = part['name']
             spacing = dict(body=.017, glove=.007, dash=.022, cage=.021, seat=.026, seal=.018, shell=.038)
             cockpit(name, indices, fields, spacing[name])
+            if name == 'glove':
+                cockpit('gauntlet', indices, fields, .005)
             if name == 'body':
                 cockpit('posed', indices, fields, spacing[name])
     plants = {item[0]['name']: item for item in decode('plants')}
