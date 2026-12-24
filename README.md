@@ -28,7 +28,7 @@ Quality starts at High and drops after two slow 1.5-second intervals. Press Q to
 RALLY_VIEW=1 RALLY_PROFILE=1 ./port-ae3d/build/rally
 ```
 
-The profile shows rendered frames per second and simulation ticks per second separately. OpenGL is the recommended default. Experimental `AE3D_API=vulkan` can leave the dashboard and parts of the car black on software Mesa. See [the migration approach](PORTING_APPROACH.md), [technical porting notes](port-ae3d/PORTING.md), [progress](port-ae3d/PROGRESS.md) and [dependency gaps](GAPS.md).
+The profile shows rendered frames per second and simulation ticks per second separately. OpenGL is the recommended default. Experimental `AE3D_API=vulkan` can leave the dashboard and parts of the car black on software Mesa. See [the porting guide](PORTING_APPROACH.md), [progress](port-ae3d/PROGRESS.md) and [dependency gaps](GAPS.md).
 
 ## Run the browser game
 
