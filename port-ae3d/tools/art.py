@@ -62,6 +62,10 @@ def cockpit(name, faces, fields, spacing):
     triangles = remap.ravel()[faces]
     a,b,c = triangles.T
     triangles = triangles[(a!=b) & (b!=c) & (a!=c)]
+    if name == 'shell':
+        # The cabin donor has a wider and taller window surround than
+        # this coupe. Keep the door liners inside our roof and glazing.
+        triangles = triangles[pos[keep][triangles,1].max(axis=1)<.919]
     if name == 'glove':
         # Reject slivers that collapse at OBJ export precision.
         p, q, r = np.round(pos[keep], 5)[triangles].transpose(1,0,2)
