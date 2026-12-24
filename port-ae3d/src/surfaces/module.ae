@@ -56,6 +56,37 @@ struct Asphalt {
     eye: vec3
 }
 
+// Shared film, reflected canopy, lamps and contact shadow. The OpenGL
+// program samples its maps directly. Lit hooks get the resolved material.
+@quotable
+wet_asphalt(tex: vec2, eye: vec3, stone: vec3, sx: float, sy: float, wet: float,
+            viewPos: vec3, vehicle: vec3, forward: vec3) -> vec3 {
+    pool = smoothstep(0.075,0.17,wet+0.035*sin(tex.y*1.4+tex.x*7.0))
+    grazing = pow(1.0-clamp(abs(normalize(eye).y)+sx*0.18,0.0,1.0),4.0)
+
+    // Water gathers in wheel paths and thins at the gravel boundary.
+    verge = smoothstep(0.72,0.92,abs(tex.x)+0.11*sx)
+    track = 1.0-smoothstep(0.035,0.14,abs(abs(tex.x)-0.255+0.024*sin(tex.y)))
+    pool = clamp(pool+0.24*track-0.6*verge,0.0,1.0)
+    canopy = 0.12*sin(2.7*tex.y)+0.07*sin(7.3*tex.y+4.0*sy)
+    sky = smoothstep(0.0,0.66,0.73-abs(tex.x)+canopy+0.32*sx)
+    shine = mix_v3(vec3(0.05,0.075,0.065),vec3(0.42,0.51,0.56),sky)
+    surface = mix_v3(stone*0.68,shine,grazing*(0.14+0.70*pool))
+    surface = mix_v3(surface,stone*vec3(0.69,0.54,0.38),verge*0.62)
+
+    // Tail lamp reflection and contact shadow in car coordinates.
+    delta = viewPos-eye-vehicle
+    side = delta.x*forward.z-delta.z*forward.x
+    along = delta.x*forward.x+delta.z*forward.z
+    rear = along+1.90
+    dx = abs(side)-0.54+0.18*sx
+    lamp = exp(-18.0*dx*dx-1.8*rear*rear)
+    surface = surface+vec3(0.19,0.009,0.002)*lamp*pool
+    contact = 1.0-smoothstep(0.76,1.18,length_v2(vec2(side/1.04,along/2.12)))
+    surface = surface*(1.0-0.86*contact)
+    return surface
+}
+
 road() -> Shader {
     viewProjection = zero_mat4()
     viewPos = vec3(0.0,0.0,0.0)
@@ -72,29 +103,7 @@ road() -> Shader {
         sx = relief.x-0.5
         sy = relief.y-0.5
         wet = texture(textureSampler,f.tex*0.21).y
-        pool = smoothstep(0.075,0.17,wet+0.035*sin(f.tex.y*1.4+f.tex.x*7.0))
-        grazing = pow(1.0-clamp(abs(normalize(f.eye).y)+sx*0.18,0.0,1.0),4.0)
-
-        // Water gathers in wheel paths and thins at the gravel boundary.
-        verge = smoothstep(0.72,0.92,abs(f.tex.x)+0.11*sx)
-        track = 1.0-smoothstep(0.035,0.14,abs(abs(f.tex.x)-0.255+0.024*sin(f.tex.y)))
-        pool = clamp(pool+0.24*track-0.6*verge,0.0,1.0)
-        canopy = 0.12*sin(2.7*f.tex.y)+0.07*sin(7.3*f.tex.y+4.0*sy)
-        sky = smoothstep(0.0,0.66,0.73-abs(f.tex.x)+canopy+0.32*sx)
-        shine = mix_v3(vec3(0.05,0.075,0.065),vec3(0.42,0.51,0.56),sky)
-        surface = mix_v3(stone*0.68,shine,grazing*(0.14+0.70*pool))
-        surface = mix_v3(surface,stone*vec3(0.69,0.54,0.38),verge*0.62)
-
-        // Tail lamp reflection and contact shadow in car coordinates.
-        delta = viewPos-f.eye-vehicle
-        side = delta.x*forward.z-delta.z*forward.x
-        along = delta.x*forward.x+delta.z*forward.z
-        rear = along+1.90
-        dx = abs(side)-0.54+0.18*sx
-        lamp = exp(-18.0*dx*dx-1.8*rear*rear)
-        surface = surface+vec3(0.19,0.009,0.002)*lamp*pool
-        contact = 1.0-smoothstep(0.76,1.18,length_v2(vec2(side/1.04,along/2.12)))
-        surface = surface*(1.0-0.86*contact)
+        surface = wet_asphalt(f.tex,f.eye,stone,sx,sy,wet,viewPos,vehicle,forward)
         return vec4(mix_v3(surface,vec3(0.28,0.33,0.36),smoothstep(12.0,100.0,length_v3(f.eye))),1.0)
     }
     return pair(vs,ps)
