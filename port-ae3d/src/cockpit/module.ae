@@ -10,7 +10,7 @@ layout(location=2) in vec3 normal;
 uniform mat4 viewProjection;
 uniform mat4 model;
 uniform int kind;
-uniform float steerAngle;
+uniform vec3 headPose, headShift;
 uniform int hideHead;
 uniform vec3 elbowL, elbowR, wristL, wristR, cuff;
 out float headWeight;
@@ -30,11 +30,13 @@ vec3 alignBone(vec3 v,vec3 a,vec3 b){
 vec3 driver(vec3 p){
     vec2 code=floor(uv);
     if(code.x>=512.){
-        float yaw=clamp(steerAngle*.25,-.45,.45)-.06;
-        vec2 neck=vec2(-.385,.22);
-        vec2 d=p.xz-neck;
-        vec2 moved=mat2(cos(yaw),-sin(yaw),sin(yaw),cos(yaw))*d;
-        p.xz=mix(p.xz,neck+moved,code.y/255.);
+        vec3 neck=vec3(-.385,1.10,.22);
+        vec3 d=p-neck;
+        vec3 c=cos(headPose),s=sin(headPose);
+        d.xy=mat2(c.z,s.z,-s.z,c.z)*d.xy;
+        d.yz=mat2(c.x,s.x,-s.x,c.x)*d.yz;
+        d.xz=mat2(c.y,-s.y,s.y,c.y)*d.xz;
+        p=mix(p,neck+headShift+d,code.y/255.);
         return p;
     }
     bool right=code.x>=256.;

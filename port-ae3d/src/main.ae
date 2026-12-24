@@ -7,6 +7,7 @@ import forest
 import spray
 import studio
 import controller
+import mount
 import bench
 import cockpit
 import instruments
@@ -34,6 +35,7 @@ extern exit(code: int)
 
 struct Rally {
     body: *Model
+    motion: Mount
     rig: Rig
     streaks: *Model
     wake: Wake
@@ -125,7 +127,10 @@ update(state: ptr, go: *GameObject, delta: float) {
         r.auto_drive = false
     }
     if input.pressed(keys,"pilot") { r.auto_drive = !r.auto_drive }
-    if input.pressed(keys,"reset") { drive.reset(&r.sim,&r.track,r.sim.car.index) }
+    if input.pressed(keys,"reset") || (input.pressed(keys,"pilot") && r.auto_drive && (r.sim.car.lat > 3.2 || r.sim.car.lat < -3.2)) {
+        drive.reset(&r.sim,&r.track,r.sim.car.index)
+        r.motion = Mount {}
+    }
     if input.pressed(keys,"hud") { r.hide_hud = !r.hide_hud }
     if input.pressed(keys,"help") { r.help = !r.help }
     if input.pressed(keys,"quality") { engine.set_shadows(e,!engine.shadows(e)) }
@@ -144,7 +149,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     r.previous = now
     dt = elapsed
     if r.benchmark {
-        if bench.begin(&r.trial,now) { drive.reset(&r.sim,&r.track,0) r.time = 0.0 }
+        if bench.begin(&r.trial,now) { drive.reset(&r.sim,&r.track,0) r.time = 0.0 r.motion = Mount {} }
         r.auto_drive = true
         dt = 1.0/60.0
         if r.trial.runs == bench.PASSES { dt = 0.0 }
@@ -167,6 +172,7 @@ update(state: ptr, go: *GameObject, delta: float) {
         r.physics_ms = 0.0
     }
     car = &r.sim.car
+    mount.step(&r.motion,car,ticks as float*drive.DT,r.time)
     center = core.vec3(car.x, car.y, car.z)
     up = core.vec3(0.0,1.0,0.0)
     right = core.vec3(1.0,0.0,0.0)
@@ -196,10 +202,11 @@ update(state: ptr, go: *GameObject, delta: float) {
         core.model_set_emissive(r.lamps[i] as *Model,1.0,0.014,0.003,brightness)
     }
     core.model_set_rotation(r.blade,core.quat_rotate(wiper.angle(r.time),core.vec3(0.0,0.0,1.0)))
-    wheel_angle = stage.clamp(car.steer*4.2,-1.75,1.75)
+    wheel_angle = stage.clamp(car.steer*4.2,-1.75,1.75)+r.motion.vibration
     core.model_set_rotation(r.steering,core.quat_rotate(wheel_angle,core.vec3(0.0,0.0,1.0)))
     if r.simple_gl {
-        core.model_set_uniform_float(r.driver,"steerAngle",wheel_angle)
+        core.model_set_uniform_vec3(r.driver,"headPose",core.vec3(r.motion.nod,r.motion.look-0.06,r.motion.lean))
+        core.model_set_uniform_vec3(r.driver,"headShift",core.vec3(r.motion.x*1.6,r.motion.y*1.6,0.0))
         for i in 0..2 {
             cockpit.pose_hand(r.driver,r.glove[i] as *Model,i,wheel_angle)
         }
@@ -218,7 +225,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     eye = core.vec3(-0.385,1.195,0.035)
     aim = core.vec3(-0.36,-0.02,-8.0)
     fov = 60.0
-    if r.view == 1 {
+    if r.view == 1 || r.view == 5 {
         eye = core.vec3(0.1,1.205,0.525)
         aim = core.vec3(-1.63,0.73,-7.4)
         fov = 49.0
@@ -247,17 +254,24 @@ update(state: ptr, go: *GameObject, delta: float) {
         if first_person { hide_head = 1 }
         core.model_set_uniform_int(r.driver,"hideHead",hide_head)
     }
-    r.driver.visible = (first_person || r.view == 1 || r.view == 4) && r.trial.variant != bench.NO_DRIVER
+    r.driver.visible = (first_person || r.view == 1 || r.view == 4 || r.view == 5) && r.trial.variant != bench.NO_DRIVER
     for i in 0..2 {
         hand = r.glove[i] as *Model
         hand.visible = inside || r.view == 4
     }
-    if r.view == 5 { eye = core.vec3(0.0,1.10,-0.36) }
+    if inside {
+        eye.x = eye.x+r.motion.x
+        eye.y = eye.y+r.motion.y+r.motion.jitter*0.0045
+        aim.y = aim.y+r.motion.jitter*0.10
+        if r.view == 2 { aim.x = aim.x-8.0*sin(r.motion.look*0.35) }
+    }
     if r.view == 3 {
         fov = 55.0
-        eye = core.vec3(0.0,2.56,5.95)
-        aim = core.vec3(0.0,0.7,-2.0)
-        pose = core.quat_mul(yaw,core.quat_rotate(car.pitch*0.45,right))
+        eye = core.vec3(5.6*sin(r.motion.chase),1.95,5.6*cos(r.motion.chase))
+        ground = stage.ground(&r.track,car.x+eye.x,car.z+eye.z,car.index)
+        if center.y+eye.y < ground+0.7 { eye.y = ground+0.7-center.y }
+        aim = core.vec3(-1.5*sin(car.yaw),0.95,-1.5*cos(car.yaw))
+        pose = core.quat_rotate(0.0,up)
     }
     if r.view == 4 {
         fov = 34.0
@@ -290,7 +304,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     if inside {
         if r.trial.variant != bench.NO_GLASS {
             before = platform.time()
-            glass.draw(ui,r.time,cam,center,pose,r.lens)
+            glass.draw(ui,r.time,cam,center,pose,r.lens,r.view == 5)
             if r.benchmark { bench.glass(&r.trial,before) }
         }
         instruments.update(&r.display,e,car)

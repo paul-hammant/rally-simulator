@@ -1,0 +1,47 @@
+// Camera and driver responses use simulation seconds, including pause.
+import stage
+import drive
+extern sin(x: float) -> float
+extern cos(x: float) -> float
+extern atan2(y: float,x: float) -> float
+extern fabs(x: float) -> float
+
+struct Mount {
+    valid: bool
+    chase: float
+    x: float
+    y: float
+    vx: float
+    vy: float
+    look: float
+    nod: float
+    lean: float
+    jitter: float
+    vibration: float
+}
+
+step(m: *Mount, c: *Vehicle, dt: float, seconds: float) {
+    if !m.valid { m.chase = c.yaw m.valid = true }
+    delta = c.yaw-m.chase
+    m.chase = m.chase+atan2(sin(delta),cos(delta))*stage.clamp(dt*4.5,0.0,1.0)
+    m.look = m.look+(stage.clamp(c.steer*1.1,-0.45,0.45)-m.look)*stage.clamp(dt*5.0,0.0,1.0)
+    lateral = stage.clamp(c.ay,-12.0,12.0)
+    load = 0.0
+    for i in 0..4 { load = load+c.compression[i] }
+    vertical = stage.clamp(load/(4.0*drive.SAG)-1.0,-1.0,2.0)
+    // Substep the damped mount so slow frames cannot destabilise it.
+    remaining = dt
+    while remaining > 0.0 {
+        h = stage.clamp(remaining,0.0,0.01)
+        m.vx = m.vx+(-lateral*0.55-m.x*420.0-m.vx*26.0)*h
+        m.vy = m.vy+(-vertical*7.0-m.y*520.0-m.vy*24.0)*h
+        m.x = m.x+m.vx*h
+        m.y = m.y+m.vy*h
+        remaining = remaining-h
+    }
+    gain = stage.clamp(fabs(c.vx)/18.0,0.0,1.0)*(1.0+0.7*stage.smooth(2.4,3.2,fabs(c.lat)))
+    m.jitter = gain*(stage.noise(seconds*13.0,71.0)-0.5)
+    m.vibration = gain*0.04*(stage.noise(seconds*10.0,81.0)-0.5)
+    m.lean = stage.clamp(-lateral*0.012,-0.12,0.12)+m.jitter*0.04
+    m.nod = stage.clamp(-c.ax*0.008,-0.08,0.10)+m.jitter*0.055
+}

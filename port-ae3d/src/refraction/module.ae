@@ -5,7 +5,7 @@ import ae3d.gpu
 import ae3d.gpu (GpuShader, fragment)
 import ae3d.shaderlib (vec2, vec3, vec4, Texture, texture, sin, cos, abs, floor, fract, smoothstep, atan2, acos, min, sqrt, exp, rgb)
 
-rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivotY: float) -> *GpuShader {
+rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivotY: float, dropsOnly: float) -> *GpuShader {
     return fragment("rally_rain") quote | uv: vec2 | {
         clearPixel = texture(screen,uv)
         nx = uv.x*2.0-1.0
@@ -20,7 +20,8 @@ rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivo
         if abs(det)<0.00001 { return clearPixel }
         x = (ex*d-ey*b)/det
         y = (ey*a-ex*c)/det
-        if y<0.0 || y>0.76 || abs(x)>0.60-0.21*y { return clearPixel }
+        if y<0.0 || y>0.79 || abs(x)>0.66-0.125*y { return clearPixel }
+        if dropsOnly<0.5 && (y>0.76 || abs(x)>0.60-0.21*y) { return clearPixel }
         // Invert the cosine sweep on both strokes. Each point on the
         // pane has its own last crossing, even close to a reversal.
         wetPixel = clearPixel
@@ -46,6 +47,10 @@ rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivo
             veil = film*0.026+smear*0.065
             wetPixel = vec4(rgb(clearPixel)*0.30+(nearSample+farSample)*0.35+vec3(0.82,0.94,1.0)*veil,1.0)
         }
+        if dropsOnly>0.5 {
+            trail = abs(wetPixel.y-clearPixel.y)*0.65
+            wetPixel = vec4(vec3(0.003,0.008,0.012)+vec3(0.30,0.95,0.92)*trail,1.0)
+        }
         gx = x*36.0
         gy = y*36.0
         cell = floor(gx)+floor(gy)*73.0
@@ -67,6 +72,9 @@ rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivo
             peak = 1.475-1.265*cos(turn*3.141593)-angle
             if first*last<=0.0 || (turn*1.15>seconds-age && first*peak<=0.0) { return wetPixel }
         }
+        if dropsOnly>0.5 {
+            return vec4(vec3(0.30,0.95,0.92)*(0.4+0.6*smoothstep(0.2,1.0,r2)),1.0)
+        }
         bent = texture(screen,uv-vec2(u*0.12,v*0.20))
         edge = 1.0-0.38*smoothstep(0.48,1.0,r2)
         sparkle = 0.55*smoothstep(0.36,0.83,v/radius)
@@ -76,5 +84,5 @@ rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivo
 
 create_lens() -> *GpuShader {
     zero = vec3(0.0,0.0,0.0)
-    return rain(Texture {image:null},zero,zero,zero,0.0,0.0)
+    return rain(Texture {image:null},zero,zero,zero,0.0,0.0,0.0)
 }

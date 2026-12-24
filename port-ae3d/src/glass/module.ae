@@ -24,7 +24,7 @@ project(g: *Pane, x: float, y: float) -> Vec4 {
     return core.vec4((1.0+px/w)*g.half_w,(1.0-py/w)*g.half_h,0.0,w)
 }
 
-draw(ui: *Hud, time: float, cam: *Camera, center: Vec3, pose: Quat, lens: *GpuShader) {
+draw(ui: *Hud, time: float, cam: *Camera, center: Vec3, pose: Quat, lens: *GpuShader, drops_only: bool) {
     h = hud.screen_height(ui)
     vp = core.camera_view_projection(cam)
     start = core.v3_add(center,core.quat_apply(pose,core.vec3(0.0,0.905,-0.93)))
@@ -38,6 +38,9 @@ draw(ui: *Hud, time: float, cam: *Camera, center: Vec3, pose: Quat, lens: *GpuSh
     }
     blade = wiper.angle(time)
     if lens != null {
+        mode = 0.0
+        if drops_only { mode = 1.0 }
+        _mode = gpu.set_float(lens,"dropsOnly",mode)
         _o = gpu.set_vec3(lens,"origin",g.origin.x,g.origin.y,g.origin.w)
         _a = gpu.set_vec3(lens,"across",g.across.x,g.across.y,g.across.w)
         _u = gpu.set_vec3(lens,"up",g.up.x,g.up.y,g.up.w)
@@ -46,6 +49,10 @@ draw(ui: *Hud, time: float, cam: *Camera, center: Vec3, pose: Quat, lens: *GpuSh
     } else {
         shade = hud.style(hud.rgba(0.19,0.28,0.32,0.38))
         highlight = hud.style(hud.rgba(0.9,0.97,1.0,0.55))
+        if drops_only {
+            shade = hud.style(hud.rgba(0.03,0.50,0.52,0.80))
+            highlight = hud.style(hud.rgba(0.30,0.95,0.92,1.0))
+        }
         seed = 2731
         for i in 0..320 {
             seed = (seed*16807) % 65521
