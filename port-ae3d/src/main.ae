@@ -16,6 +16,7 @@ import instruments
 import glass
 import wiper
 import refraction
+import rallyspirv
 import ae3d.gpu
 import std.list
 import ae3d.core
@@ -51,6 +52,7 @@ struct Rally {
     roads: ptr
     patches: ptr
     lens: *GpuShader
+    lensProgram: *QuotedSpirv
     refracting: bool
     simple_gl: bool
     display: Display
@@ -271,7 +273,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     spray.update(&r.wake,car,&r.track,r.time,!inside && !r.rig.active)
     wet = inside && r.lens != null && r.trial.variant != bench.NO_GLASS
     if wet != r.refracting {
-        if wet { engine.set_screen_pass(e,r.lens,null) }
+        if wet { engine.set_screen_pass(e,r.lens,r.lensProgram) }
         else { engine.set_screen_pass(e,null,null) }
         r.refracting = wet
     }
@@ -416,10 +418,16 @@ main() {
     r.patches = list.new()
     forest.build(e,&r.track,simple_gl,r.roads,r.patches)
     r.simple_gl = simple_gl
-    if simple_gl && core.env_int("RALLY_REFRACTION",1) == 1 {
+    vk = core.text(os.getenv("AE3D_API")) == "vulkan" && core.env_int("RALLY_SHADERS",1) == 1
+    if (simple_gl || vk) && core.env_int("RALLY_REFRACTION",1) == 1 {
         // This ae3d GL revision leaves the composite on sampler 0 after FXAA.
         engine.set_post(e,true,false,1.0,0.0)
         r.lens = refraction.create_lens()
+        if vk {
+            if !gpu.bind_scene_color(r.lens,"screen") { println("Missing windscreen sampler") exit(1) }
+            r.lensProgram = rallyspirv.windscreen()
+            engine.set_screen_pass_stage(e,engine.BEFORE_TONEMAP)
+        }
     }
     suit = "art/body.obj"
     gloves = "art/glove.obj"

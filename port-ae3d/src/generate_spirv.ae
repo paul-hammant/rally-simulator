@@ -1,0 +1,10 @@
+// Compile the same Aether quotes used by the game for the Vulkan backend.
+import std.os
+import ae3d.quotegen
+import refraction
+
+main() {
+    g = quotegen.begin("src/rallyspirv/module.ae", "Rally Vulkan shaders")
+    quotegen.add(g,"windscreen",refraction.create_lens())
+    os.exit(quotegen.finish(g))
+}

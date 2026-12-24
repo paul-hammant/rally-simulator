@@ -19,5 +19,6 @@ ae build src/check.ae -o build/check
 ae build src/check_controller.ae --quick -o build/check_controller
 ./build/check_controller
 ./check-shaders.sh
+./generate-spirv.sh
 ae build src/main.ae "$@" -o build/rally.next
 mv build/rally.next build/rally
