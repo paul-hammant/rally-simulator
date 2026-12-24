@@ -121,3 +121,11 @@ The [glass diagnostic](shots/wind-trails.png) shows outward-moving rain trails. 
 On Chromebook virgl at 960 × 540 the optimized run recorded 239–241 physics ticks per second. Adaptive quality stepped down from High through Medium to Low, reaching 51 FPS in the final two intervals.
 
 The optimized OpenGL executable passed all five smoke-test views under Xvfb, including the lower cockpit brightness check.
+
+## Wind, tyres and reflective glass
+
+The native mixer now plays wind with forward speed and blade friction with the cube of the absolute sweep speed. Mute and pause silence both loops. Tyre gain follows slip, wheelspin, handbrake and speed. Crossing the road edge lowers the bandpass centre from 1050 to 380 Hz and adds rolling noise. A one-second Ae3D recording contained 48,000 stereo frames with no clipped samples.
+
+The OpenGL door mirrors and visor reflect a moving procedural forest. In a fixed-camera offscreen test of the emitted driver shader, advancing travel by six metres changed 21,279 pixels on a convex mirror test mesh and 15,740 on the imported visor at 360 × 180. Resetting travel reproduced both initial images exactly. Rebuild the posed mesh to pick up the visor flag when updating from an older build.
+
+All five optimized OpenGL views passed the smoke test. The [driver view](shots/door-mirror.png) shows the left mirror at the edge of the windscreen.

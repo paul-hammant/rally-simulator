@@ -65,6 +65,7 @@ The Linux x86-64 executable locates its resources relative to `/proc/self/exe`. 
 
 - `build/rally` contains application code, the vehicle model and ae3d.
 - `build/art/` contains converted images and meshes.
+- `build/effects/` contains the wind and wiper loops.
 - `build/resources/` contains the HUD font and its licence.
 
 The program links against system libraries including GLFW, libc and libm. Use `ldd build/rally` to inspect the exact dependencies. The game has no interpreter, helper process or physics socket. See [asset licences](ASSETS.md) before redistributing any data.
@@ -133,7 +134,7 @@ Press U to hide or restore the timing panel. Start with `RALLY_HUD=0` for clean 
 
 OpenGL uses GLSL generated from Aether quotes for the road, foliage and cockpit. `RALLY_SHADERS=0` selects the standard ae3d materials. Set `AE3D_API=vulkan` to try the experimental Vulkan hooks. Software Mesa can render the dashboard and parts of the car black. `RALLY_VIEW=1` selects the camera closest to the repository cover. Q cycles the quality presets. Ultra and Maximum enable shadows. The forest cards themselves do not cast shadows. The rain volume is concentrated near the camera to reduce particle work.
 
-The OpenGL windscreen uses an Aether quoted screen pass with the projected pane basis. Set `RALLY_REFRACTION=0` for HUD drops on either backend. They are also used with `RALLY_SHADERS=0`. The refraction pass currently samples the composite before FXAA. The mirrors use tinted glossy surfaces.
+The OpenGL windscreen uses an Aether quoted screen pass with the projected pane basis. Set `RALLY_REFRACTION=0` for HUD drops on either backend. They are also used with `RALLY_SHADERS=0`. The refraction pass currently samples the composite before FXAA. The door mirrors and helmet visor share the quoted `woods` function in [cabinshader](port-ae3d/src/cabinshader/module.ae). It draws procedural fir silhouettes, ground and sky along the reflected view direction. Vehicle travel scrolls the trees. Neither surface shows a live rear camera feed. The fourth driver weight identifies the visor on helmet vertices. The converter preserves this flag in UV tile 513 and uses tile 512 for helmet paint.
 
 Medium and higher presets enable Ae3D screen-space reflections on the wet road in OpenGL driving views. The reflection plane follows the road height ahead in the cabin and just behind the car in chase view. The approximate sky and canopy shading remains on slopes and where screen data is missing. Use `RALLY_SSR=0` for a comparison or to reduce GPU work.
 
