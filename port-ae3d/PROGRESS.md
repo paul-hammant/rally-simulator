@@ -77,3 +77,13 @@ The [wiper assembly](shots/wiper.png) rotates about a fixed spindle 30 mm below 
 | ![Shrubs through cabin](shots/verge-before.png) | ![Clear cabin](shots/verge-after.png) |
 
 These captures use a temporary test build parked on shrub 26 of the first section at the same wiper phase. The normal game always compresses shrubs and young firs that overlap the rotated car footprint. Their roots stay fixed and their height recovers over 1.25 simulation seconds. Mature trunks keep their original collision behaviour.
+
+## Driver wrists and water film
+
+[Clockwise lock](shots/wrist-right.png) · [Anticlockwise lock](shots/wrist-left.png) · [Driving on virgl](shots/water-film.png)
+
+The two lock captures use a test build with the steering angle fixed at ±1.75 radians. The OpenGL driver and glove cuffs share wrist and elbow targets. The driver's-eye view hides the helmet and keeps the sleeves. The glove conversion retains cuff weights and adds an inner lining at the sleeve opening.
+
+The refraction pass tracks the last blade crossing on both strokes. A brief blur follows the rubber and curved streaks fade more slowly. These effects use the default OpenGL shaders. Vulkan and the standard-material fallback retain static posing and simple rain.
+
+In a 360-frame cockpit drive on virgl the first interval reported 36 FPS. The next five reported 59–60 FPS and physics stayed at 239–241 ticks/s.
