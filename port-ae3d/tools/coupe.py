@@ -179,6 +179,20 @@ def wheels():
     wheel_hardware()
 
 
+def spring():
+    # One unit high, centred on Y. Only the pitch stretches with travel.
+    coil = Surface('spring')
+    def point(i,j):
+        a, b = i*pi/10, j*pi/4
+        r = .066+.010*cos(b)
+        return r*cos(a), i/140-.5+.024*sin(b), r*sin(a)
+    for i in range(140):
+        for j in range(8):
+            coil.quad(point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1),reverse=True)
+    coil.write()
+
+
 if __name__ == '__main__':
+    spring()
     shell()
     wheels()

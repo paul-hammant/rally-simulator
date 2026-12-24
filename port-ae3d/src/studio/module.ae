@@ -1,0 +1,121 @@
+import ae3d.core
+import ae3d.input
+import drive
+import std.list
+extern sin(x: float) -> float
+extern cos(x: float) -> float
+extern exp(x: float) -> float
+
+struct Rig {
+    frame: *Model
+    room: *Model
+    trim: *Model
+    glass: *Model
+    spring: ptr[4]
+    shaft: ptr[4]
+    sleeve: ptr[4]
+    links: ptr[16]
+    rods: ptr[2]
+    road_parts: ptr
+    rig_parts: ptr
+    azimuth: float
+    elevation: float
+    distance: float
+    active: bool
+    dragging: bool
+    manual: bool
+}
+
+// Groups supply transforms. Explicit visibility on their descendants
+// works on the GL and Vulkan paths, including nested mirror assemblies.
+collect(r: *Rig, models: ptr) {
+    r.azimuth = 3.95
+    r.elevation = 0.27
+    r.distance = 5.2
+    r.road_parts = list.new()
+    r.rig_parts = list.new()
+    for i in 0..list.size(models) {
+        m = list.get_raw(models,i) as *Model
+        ancestor = m
+        while ancestor != null {
+            if ancestor == r.trim || ancestor == r.glass {
+                list.add_raw(r.road_parts,m as ptr)
+                break
+            }
+            if ancestor == r.frame || ancestor == r.room {
+                list.add_raw(r.rig_parts,m as ptr)
+                m.visible = false
+                break
+            }
+            ancestor = core.model_parent(ancestor)
+        }
+    }
+}
+
+show(parts: ptr, on: bool) {
+    for i in 0..list.size(parts) {
+        part = list.get_raw(parts,i) as *Model
+        part.visible = on
+    }
+}
+
+select_view(r: *Rig, enabled: bool) {
+    if enabled == r.active { return }
+    r.active = enabled
+    r.dragging = false
+    show(r.road_parts,!enabled)
+    show(r.rig_parts,enabled)
+}
+
+orbit(r: *Rig, keys: *Input, time: float) -> Vec3 {
+    drag = input.raw_mouse(keys,0)
+    if drag && r.dragging {
+        if !r.manual { r.azimuth = r.azimuth+sin(time*0.16)*0.55 }
+        r.manual = true
+        r.azimuth = r.azimuth-input.mouse_dx(keys)*0.006
+        r.elevation = core.clampf(r.elevation+input.mouse_dy(keys)*0.005,-0.05,1.2)
+    }
+    r.dragging = drag
+    r.distance = core.clampf(r.distance*exp(-input.scroll(keys)*0.12),2.4,9.0)
+    a = r.azimuth
+    if !r.manual { a = a+sin(time*0.16)*0.55 }
+    d = cos(r.elevation)*r.distance
+    return core.vec3(sin(a)*d,0.65+sin(r.elevation)*r.distance,cos(a)*d)
+}
+
+// All struts have unit length along local Y.
+span(part: ptr, a: Vec3, b: Vec3, width: float) {
+    m = part as *Model
+    axis = core.v3_sub(b,a)
+    mid = core.v3_mul(core.v3_add(a,b),0.5)
+    core.model_set_position(m,mid.x,mid.y,mid.z)
+    core.model_set_scale(m,width,core.v3_len(axis),width)
+    core.model_set_rotation(m,core.quat_from_to(core.vec3(0.0,1.0,0.0),core.v3_normalize(axis)))
+}
+
+pose(r: *Rig, car: *Vehicle) {
+    for i in 0..4 {
+        side = (i%2*2-1) as float
+        z = drive.REAR
+        offset = -0.04
+        if i < 2 { z = -drive.FRONT offset = 0.05 }
+        drop = car.compression[i]-drive.SAG
+        a = core.vec3(side*0.66,0.36+drop,z)
+        b = core.vec3(side*0.55,0.88,z+offset)
+        axis = core.v3_sub(b,a)
+        span(r.shaft[i],a,b,0.028)
+        span(r.sleeve[i],a,core.v3_add(a,core.v3_mul(axis,0.51)),0.062)
+        span(r.spring[i],core.v3_add(a,core.v3_mul(axis,0.22)),b,1.0)
+        for k in 0..4 {
+            h = 0.24
+            y = 0.30
+            if k >= 2 { h = 0.43 y = 0.52 }
+            dz = (k%2*2-1) as float*0.20
+            span(r.links[4*i+k],core.vec3(side*0.68,h+drop,z),core.vec3(side*0.36,y,z+dz),0.027)
+        }
+        if i < 2 {
+            span(r.rods[i],core.vec3(side*0.34+sin(car.steer)*0.12,0.36,z+0.15),
+                 core.vec3(side*0.67+sin(car.steer)*0.13,0.33+drop,z+cos(car.steer)*0.13),0.022)
+        }
+    }
+}

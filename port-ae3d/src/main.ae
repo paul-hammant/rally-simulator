@@ -5,6 +5,7 @@ import stage
 import drive
 import forest
 import spray
+import studio
 import bench
 import cockpit
 import instruments
@@ -32,6 +33,8 @@ extern exit(code: int)
 
 struct Rally {
     body: *Model
+    rig: Rig
+    streaks: *Model
     wake: Wake
     outside: ptr[4]
     cabin: ptr[5]
@@ -176,7 +179,15 @@ update(state: ptr, go: *GameObject, delta: float) {
             core.model_set_uniform_vec3(road,"forward",core.vec3(-sin(car.yaw),0.0,-cos(car.yaw)))
         }
     }
-    core.model_set_position(r.body,car.x,car.y,car.z)
+    studio.select_view(&r.rig,r.view == 4)
+    r.streaks.visible = !r.rig.active
+    if r.rig.active {
+        // Isolate the rig above the stage, retaining actual body roll and travel.
+        center = core.vec3(0.0,500.0,0.0)
+        pose = tilt
+        studio.pose(&r.rig,car)
+    }
+    core.model_set_position(r.body,center.x,center.y,center.z)
     core.model_set_rotation(r.body,pose)
     brightness = 0.32
     if car.brake > 0.04 && car.vx >= -0.5 { brightness = 3.5 }
@@ -214,7 +225,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     // Explicit model visibility works on both GL and Vulkan.
     inside = inside_view(r.view)
     forest.flatten(r.patches,center,car.yaw,ticks as float*drive.DT)
-    spray.update(&r.wake,car,&r.track,r.time,!inside)
+    spray.update(&r.wake,car,&r.track,r.time,!inside && !r.rig.active)
     wet = inside && r.lens != null && r.trial.variant != bench.NO_GLASS
     if wet != r.refracting {
         if wet { engine.set_screen_pass(e,r.lens,null) }
@@ -223,11 +234,11 @@ update(state: ptr, go: *GameObject, delta: float) {
     }
     for i in 0..4 {
         panel_model = r.outside[i] as *Model
-        panel_model.visible = !inside
+        panel_model.visible = !inside && !r.rig.active
     }
     for i in 0..5 {
         interior = r.cabin[i] as *Model
-        interior.visible = (inside || r.view == 4) && r.trial.variant != bench.NO_INTERIOR
+        interior.visible = (inside || (r.rig.active && (i == 1 || i == 2))) && r.trial.variant != bench.NO_INTERIOR
     }
     first_person = r.simple_gl && r.view == 2
     if r.simple_gl {
@@ -248,10 +259,11 @@ update(state: ptr, go: *GameObject, delta: float) {
         pose = core.quat_mul(yaw,core.quat_rotate(car.pitch*0.45,right))
     }
     if r.view == 4 {
-        fov = 39.0
-        eye = core.vec3(6.0*cos(r.time*0.4),2.0,6.0*sin(r.time*0.4))
+        fov = 34.0
+        eye = studio.orbit(&r.rig,keys,r.time)
         aim = core.vec3(0.0,0.65,0.0)
-        pose = yaw
+        pose = core.quat_rotate(0.0,up)
+        instruments.update(&r.display,e,car)
     }
     core.camera_set_fov(cam,fov)
     core.camera_set_position(cam,core.v3_add(center,core.quat_apply(pose,eye)))
@@ -368,46 +380,49 @@ main() {
             core.model_glass(windows.model as *Model,0.045,0.070,0.083,0.57)
             core.model_set_double_sided(windows.model as *Model,true)
             core.model_set_casts_shadow(windows.model as *Model,false)
-            cube(1.0) { position(0.0,1.46,0.27) scale3(1.32,0.07,1.33) glossy(0.03,0.085,0.105) }
-            cube(1.0) { position(0.0,1.426,0.27) scale3(1.31,0.02,1.32) matte(0.04,0.045,0.05) }
-            cube(1.0) { position(0.0,1.19,1.18) rotate(-45.0,0.0,0.0) scale3(1.31,0.73,0.024) glossy(0.012,0.023,0.032) }
-            cube(1.0) { position(0.0,1.545,1.12) rotate(-6.0,0.0,0.0) scale3(1.22,0.032,0.25) glossy(0.03,0.085,0.105) }
-            cube(1.0) { position(0.0,0.405,1.795) scale3(1.36,0.16,0.12) matte(0.025,0.03,0.04) }
-            cube(1.0) { position(0.0,0.29,1.68) scale3(1.06,0.11,0.30) matte(0.025,0.03,0.04) }
-            cube(1.0) { position(0.0,0.65,1.81) scale3(0.34,0.18,0.025) matte(0.96,0.94,0.86) }
-            cube(1.0) { position(0.0,0.58,1.826) scale3(0.29,0.016,0.005) matte(0.95,0.18,0.01) }
-            for i in 0..5 {
-                cube(1.0) { position((i-2) as float*0.16,0.26,1.74) scale3(0.012,0.11,0.26) matte(0.02,0.02,0.02) }
-            }
-            for i in 0..2 {
-                side = (2*i-1) as float
-                cube(1.0) { position(side*0.68,1.17,-0.675) rotate(49.0,0.0,0.0) scale3(0.085,0.88,0.085) matte(0.055,0.06,0.07) }
-                cube(1.0) { position(side*0.65,1.17,1.17) rotate(-45.0,0.0,0.0) scale3(0.15,0.8,0.13) glossy(0.03,0.085,0.105) }
-                cube(1.0) { position(side*0.68,1.17,0.35) scale3(0.075,0.56,0.086) matte(0.035,0.04,0.055) }
-                cube(1.0) { position(side*0.615,1.52,1.12) scale3(0.02,0.17,0.30) matte(0.03,0.04,0.055) }
-                cube(1.0) { position(side*0.48,1.44,1.07) rotate(-37.0,0.0,0.0) scale3(0.04,0.25,0.084) matte(0.03,0.04,0.055) }
-                cube(1.0) { position(side*0.21,1.497,0.27) scale3(0.18,0.008,1.33) glossy(0.76,0.76,0.74) }
-                cube(1.0) { position(side*0.35,1.497,0.27) scale3(0.06,0.008,1.33) glossy(0.86,0.20,0.015) }
-                cube(1.0) { position(side*0.54,0.66,1.8) scale3(0.46,0.17,0.046) matte(0.05,0.02,0.02) }
-                for j in 0..3 {
-                    lamp = cube(1.0) {
-                        position(side*0.54,0.61+j as float*0.05,1.825)
-                        scale3(0.4,0.03,0.012)
-                        matte(0.19,0.003,0.001)
+            trim = group("Exterior fittings") {
+                cube(1.0) { position(0.0,1.46,0.27) scale3(1.32,0.07,1.33) glossy(0.03,0.085,0.105) }
+                cube(1.0) { position(0.0,1.426,0.27) scale3(1.31,0.02,1.32) matte(0.04,0.045,0.05) }
+                cube(1.0) { position(0.0,1.19,1.18) rotate(-45.0,0.0,0.0) scale3(1.31,0.73,0.024) glossy(0.012,0.023,0.032) }
+                cube(1.0) { position(0.0,1.545,1.12) rotate(-6.0,0.0,0.0) scale3(1.22,0.032,0.25) glossy(0.03,0.085,0.105) }
+                cube(1.0) { position(0.0,0.405,1.795) scale3(1.36,0.16,0.12) matte(0.025,0.03,0.04) }
+                cube(1.0) { position(0.0,0.29,1.68) scale3(1.06,0.11,0.30) matte(0.025,0.03,0.04) }
+                cube(1.0) { position(0.0,0.65,1.81) scale3(0.34,0.18,0.025) matte(0.96,0.94,0.86) }
+                cube(1.0) { position(0.0,0.58,1.826) scale3(0.29,0.016,0.005) matte(0.95,0.18,0.01) }
+                for i in 0..5 {
+                    cube(1.0) { position((i-2) as float*0.16,0.26,1.74) scale3(0.012,0.11,0.26) matte(0.02,0.02,0.02) }
+                }
+                for i in 0..2 {
+                    side = (2*i-1) as float
+                    cube(1.0) { position(side*0.68,1.17,-0.675) rotate(49.0,0.0,0.0) scale3(0.085,0.88,0.085) matte(0.055,0.06,0.07) }
+                    cube(1.0) { position(side*0.65,1.17,1.17) rotate(-45.0,0.0,0.0) scale3(0.15,0.8,0.13) glossy(0.03,0.085,0.105) }
+                    cube(1.0) { position(side*0.68,1.17,0.35) scale3(0.075,0.56,0.086) matte(0.035,0.04,0.055) }
+                    cube(1.0) { position(side*0.615,1.52,1.12) scale3(0.02,0.17,0.30) matte(0.03,0.04,0.055) }
+                    cube(1.0) { position(side*0.48,1.44,1.07) rotate(-37.0,0.0,0.0) scale3(0.04,0.25,0.084) matte(0.03,0.04,0.055) }
+                    cube(1.0) { position(side*0.21,1.497,0.27) scale3(0.18,0.008,1.33) glossy(0.76,0.76,0.74) }
+                    cube(1.0) { position(side*0.35,1.497,0.27) scale3(0.06,0.008,1.33) glossy(0.86,0.20,0.015) }
+                    cube(1.0) { position(side*0.54,0.66,1.8) scale3(0.46,0.17,0.046) matte(0.05,0.02,0.02) }
+                    for j in 0..3 {
+                        lamp = cube(1.0) {
+                            position(side*0.54,0.61+j as float*0.05,1.825)
+                            scale3(0.4,0.03,0.012)
+                            matte(0.19,0.003,0.001)
+                        }
+                        r.lamps[3*i+j] = lamp.model
                     }
-                    r.lamps[3*i+j] = lamp.model
-                }
-                cube(1.0) { position(side*0.54,0.55,-1.8) scale3(0.42,0.12,0.035) material() { emissive(1.0,0.92,0.72,2.0) } }
-                cube(1.0) { position(side*0.76,0.23,1.72) scale3(0.26,0.32,0.025) matte(0.65,0.087,0.02) }
+                    cube(1.0) { position(side*0.54,0.55,-1.8) scale3(0.42,0.12,0.035) material() { emissive(1.0,0.92,0.72,2.0) } }
+                    cube(1.0) { position(side*0.76,0.23,1.72) scale3(0.26,0.32,0.025) matte(0.65,0.087,0.02) }
 
-                group("Door mirror") {
-                    position(side*0.89,1.02,-0.61)
-                    rotate(0.0,-side*16.0,0.0)
-                    sphere(1.0,16,10) { scale3(0.12,0.061,0.071) glossy(0.50,0.085,0.01) }
-                    sphere(1.0,16,10) { position(0.0,0.0,0.045) scale3(0.104,0.051,0.031) glossy(0.018,0.021,0.024) }
-                    sphere(1.0,16,10) { position(0.0,0.0,0.059) scale3(0.095,0.043,0.019) glossy(0.14,0.19,0.19) }
+                    group("Door mirror") {
+                        position(side*0.89,1.02,-0.61)
+                        rotate(0.0,-side*16.0,0.0)
+                        sphere(1.0,16,10) { scale3(0.12,0.061,0.071) glossy(0.50,0.085,0.01) }
+                        sphere(1.0,16,10) { position(0.0,0.0,0.045) scale3(0.104,0.051,0.031) glossy(0.018,0.021,0.024) }
+                        sphere(1.0,16,10) { position(0.0,0.0,0.059) scale3(0.095,0.043,0.019) glossy(0.14,0.19,0.19) }
+                    }
                 }
             }
+            r.rig.trim = trim.model as *Model
             dash_part = model("art/dash.obj") { matte(0.055,0.058,0.062) }
             r.cabin[0] = dash_part.model
             cage_part = model("art/cage.obj") { glossy(0.075,0.08,0.09) }
@@ -426,7 +441,7 @@ main() {
             cube(1.0) { position(0.0,0.73,-0.65) scale3(1.4,0.23,0.46) matte(0.028,0.029,0.031) }
             // Glass-local X runs across the car, Y up the raked pane.
             // Negative Z is outside. The fixed spindle sits in the scuttle.
-            group("Windscreen frame") {
+            surround = group("Windscreen frame") {
                 position(0.0,0.905,-0.93)
                 rotate(50.19443,0.0,0.0)
                 cube(1.0) { position(0.0,-0.026,0.004) scale3(1.38,0.062,0.027) matte(0.017,0.020,0.024) }
@@ -453,6 +468,42 @@ main() {
                     r.blade = arm.model as *Model
                 }
             }
+            r.rig.glass = surround.model as *Model
+            frame = group("Suspension test rig") {
+                cube(1.0) { position(0.0,0.32,0.08) scale3(0.26,0.13,2.65) matte(0.048,0.058,0.064) }
+                cube(1.0) { position(0.0,1.414,0.73) scale3(1.21,0.045,0.045) glossy(0.18,0.23,0.26) }
+                for j in 0..3 {
+                    cube(1.0) { position(0.0,0.40,(j-1) as float*1.20) scale3(1.20,0.05,0.075) glossy(0.16,0.20,0.23) }
+                }
+                for sideIndex in 0..2 {
+                    side = (sideIndex*2-1) as float
+                    cube(1.0) { position(0.36*side,0.30,0.08) scale3(0.065,0.075,3.05) glossy(0.18,0.25,0.28) }
+                    cube(1.0) { position(0.36*side,0.52,0.08) scale3(0.045,0.045,3.05) glossy(0.18,0.25,0.28) }
+                    cube(1.0) { position(side*0.59,0.90,0.73) scale3(0.044,1.05,0.044) glossy(0.19,0.24,0.27) }
+                    cube(1.0) { position(side*0.58,0.88,1.04) rotate(-33.0,0.0,0.0) scale3(0.04,1.23,0.04) glossy(0.18,0.23,0.26) }
+                    cube(1.0) { position(side*0.58,0.42,0.12) scale3(0.05,0.045,2.95) glossy(0.24,0.28,0.31) }
+                    rod = cube(1.0) { glossy(0.21,0.64,0.75) }
+                    r.rig.rods[sideIndex] = rod.model
+                }
+                for i in 0..4 {
+                    side = (i%2*2-1) as float
+                    axle = drive.REAR
+                    if i < 2 { axle = -drive.FRONT }
+                    cube(1.0) { position(side*0.55,0.88,axle) scale3(0.18,0.047,0.19) glossy(0.14,0.19,0.21) }
+                    cube(1.0) { position(side*0.46,0.68,axle) rotate(0.0,0.0,-side*26.0) scale3(0.046,0.46,0.046) glossy(0.18,0.25,0.28) }
+                    shaft = cube(1.0) { glossy(0.77,0.83,0.87) }
+                    sleeve = cube(1.0) { glossy(0.085,0.13,0.16) }
+                    coil = model("art/spring.obj") { glossy(1.0,0.24,0.018) }
+                    r.rig.spring[i] = coil.model
+                    r.rig.shaft[i] = shaft.model
+                    r.rig.sleeve[i] = sleeve.model
+                    for k in 0..4 {
+                        link = cube(1.0) { glossy(0.43,0.54,0.57) }
+                        r.rig.links[4*i+k] = link.model
+                    }
+                }
+            }
+            r.rig.frame = frame.model as *Model
             group("Steering column") {
                 position(-0.385,0.865,-0.335)
                 rotate(-20.63,0.0,0.0)
@@ -504,6 +555,21 @@ main() {
             }
         }
         r.body = shell.model as *Model
+        room = group("Studio") {
+            position(0.0,500.0,0.0)
+            cube(1.0) { position(0.0,-0.11,0.0) scale3(23.0,0.10,23.0) matte(0.028,0.049,0.064) }
+            for i in 0..4 {
+                group("Cyclorama") {
+                    rotate(0.0,i as float*90.0,0.0)
+                    cube(1.0) { position(0.0,4.8,-10.0) scale3(20.2,10.0,0.1) matte(0.012,0.025,0.037) }
+                    cube(1.0) { position(0.0,-0.055,-2.45) scale3(4.9,0.006,0.024) matte(0.11,0.37,0.40) }
+                }
+            }
+            for i in 0..11 {
+                cube(1.0) { position(0.0,-0.058,(i-5) as float*0.44) scale3(4.88,0.003,0.008) matte(0.088,0.15,0.18) }
+            }
+        }
+        r.rig.room = room.model as *Model
     }
     if scenedsl.errors(race) > 0 { println(scenedsl.error(race)) exit(1) }
     if simple_gl {
@@ -512,12 +578,14 @@ main() {
         for i in 0..2 { cockpit.shade(r.glove[i] as *Model,1) }
         cockpit.shade(r.driver,2)
     }
+    studio.collect(&r.rig,scenedsl.models(race))
     objects = scenedsl.place(e,race)
     spray.attach(e,&r.wake)
     w = weather.new(e)
     weather.set(w,weather.RAIN,0.78)
     // Keep the wet sky and surfaces while limiting the streaks and
     // their per-frame upload on virtual GPUs.
+    r.streaks = w.particles as *Model
     w.count = 6200
     w.half_x = 18.0
     w.half_y = 10.0
@@ -552,6 +620,8 @@ main() {
     if r.lens != null { gpu.shader_free(r.lens) }
     synth.mixer_free(r.mixer)
     scenedsl.release(race)
+    list.free(r.rig.road_parts)
+    list.free(r.rig.rig_parts)
     list.free(objects)
     forest.release(r.patches)
     list.free(r.roads)
