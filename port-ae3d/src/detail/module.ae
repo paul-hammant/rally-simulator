@@ -1,0 +1,46 @@
+// The five rungs change visual work only. Simulation and trunk placement
+// remain identical so a setting can be changed halfway through a lap.
+const SCALE: float[5] = [0.65,0.85,1.0,1.0,1.0]
+const RAIN: int[5] = [2600,4800,6200,9600,14500]
+const BRUSH: float[5] = [40.0,62.0,90.0,115.0,145.0]
+
+struct Settings {
+    level: int
+    adaptive: bool
+    applied: int
+    frames: int
+    seconds: float
+    slow: int
+    notice: float
+}
+
+label(level: int) -> string {
+    if level == 0 { return "Low" }
+    if level == 1 { return "Medium" }
+    if level == 2 { return "High" }
+    if level == 3 { return "Ultra" }
+    return "Maximum"
+}
+
+cycle(q: *Settings) {
+    q.level = (q.level+1)%5
+    q.adaptive = false
+    q.notice = 2.0
+}
+
+measure(q: *Settings, dt: float) {
+    if q.notice > 0.0 { q.notice = q.notice-dt }
+    if !q.adaptive || q.level == 0 || dt <= 0.0 || dt >= 1.0 { return }
+    q.seconds = q.seconds+dt
+    q.frames = q.frames+1
+    if q.seconds < 1.5 { return }
+    if q.seconds > q.frames as float*0.021 { q.slow = q.slow+1 }
+    else { q.slow = 0 }
+    q.frames = 0
+    q.seconds = 0.0
+    if q.slow >= 2 {
+        q.level = q.level-1
+        q.slow = 0
+        q.notice = 2.0
+    }
+}

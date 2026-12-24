@@ -184,11 +184,14 @@ soft_plant(p: *Patch, root: Vec3, angle: float, half: float, height: float) {
     plant(p.model,root,angle,half,height)
 }
 
-flatten(patches: ptr, center: Vec3, yaw: float, dt: float) {
+flatten(patches: ptr, center: Vec3, yaw: float, dt: float, distance: float) {
     sx = sin(yaw)
     cz = cos(yaw)
     for k in 0..list.size(patches) {
         p = list.get_raw(patches,k) as *Patch
+        m = p.model
+        m.visible = center.x >= p.xmin-distance && center.x <= p.xmax+distance &&
+                    center.z >= p.zmin-distance && center.z <= p.zmax+distance
         // Six metres covers the half diagonal, largest card and falloff.
         if !p.active && (center.x < p.xmin-6.0 || center.x > p.xmax+6.0 ||
                          center.z < p.zmin-6.0 || center.z > p.zmax+6.0) { continue }

@@ -8,6 +8,7 @@ import spray
 import studio
 import controller
 import mount
+import detail
 import bench
 import cockpit
 import instruments
@@ -38,6 +39,8 @@ struct Rally {
     motion: Mount
     rig: Rig
     streaks: *Model
+    rain: *Weather
+    quality: Settings
     wake: Wake
     outside: ptr[4]
     cabin: ptr[5]
@@ -133,7 +136,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     }
     if input.pressed(keys,"hud") { r.hide_hud = !r.hide_hud }
     if input.pressed(keys,"help") { r.help = !r.help }
-    if input.pressed(keys,"quality") { engine.set_shadows(e,!engine.shadows(e)) }
+    if input.pressed(keys,"quality") { detail.cycle(&r.quality) }
     if input.pressed(keys,"mute") { r.muted = !r.muted }
     if input.pressed(keys,"pause") { r.paused = !r.paused }
     if input.pressed(keys,"cycle") { r.view = r.view % 5 + 1 }
@@ -147,6 +150,17 @@ update(state: ptr, go: *GameObject, delta: float) {
     elapsed = now-r.previous
     if r.previous == 0.0 || elapsed > 2.0 { elapsed = delta }
     r.previous = now
+    if !r.paused && !r.benchmark && r.view != 4 { detail.measure(&r.quality,elapsed) }
+    level = r.quality.level
+    if r.quality.applied != level {
+        r.quality.applied = level
+        _scale = engine.set_render_scale(e,detail.SCALE[level])
+        engine.set_shadows(e,level >= 3)
+        engine.set_post(e,r.lens != null || level >= 2,level >= 4,1.0,0.12)
+        r.rain.count = detail.RAIN[level]
+        core.model_set_instance_draw_count(r.streaks,r.rain.count)
+        if r.profile { println("quality ${detail.label(level)} scale ${_scale} rain ${r.rain.count}") }
+    }
     dt = elapsed
     if r.benchmark {
         if bench.begin(&r.trial,now) { drive.reset(&r.sim,&r.track,0) r.time = 0.0 r.motion = Mount {} }
@@ -232,7 +246,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     }
     // Explicit model visibility works on both GL and Vulkan.
     inside = inside_view(r.view)
-    forest.flatten(r.patches,center,car.yaw,ticks as float*drive.DT)
+    forest.flatten(r.patches,center,car.yaw,ticks as float*drive.DT,detail.BRUSH[level])
     spray.update(&r.wake,car,&r.track,r.time,!inside && !r.rig.active)
     wet = inside && r.lens != null && r.trial.variant != bench.NO_GLASS
     if wet != r.refracting {
@@ -319,6 +333,9 @@ update(state: ptr, go: *GameObject, delta: float) {
                 panel(16.0,70.0,car.rpm*0.034,5.0) { fill(gold) }
             }
         }
+        if r.help || r.quality.notice > 0.0 {
+            text(26.0,236.0,17.0,"Q   ${detail.label(level)}") { colour(gold) }
+        }
         if r.profile || r.help {
             text(26.0,211.0,16.0,"${r.fps} FPS    ${r.hz} Hz") { colour(gold) }
         }
@@ -327,7 +344,7 @@ update(state: ptr, go: *GameObject, delta: float) {
                 fill(dark)
                 text(14.0,9.0,16.0,"Arrows / WASD   Drive     Space   Handbrake") { colour(white) }
                 text(14.0,32.0,16.0,"C / 1-5   View     P   Pilot     R   Reset    U   HUD") { colour(white) }
-                text(14.0,55.0,16.0,"M   Audio   H   Help   Enter   Pause   Q   Shadows") { colour(white) }
+                text(14.0,55.0,16.0,"M   Audio   H   Help   Enter   Pause   Q   Quality") { colour(white) }
             }
         }
     }
@@ -351,13 +368,18 @@ main() {
         engine.set_vsync(e,0)
         engine.set_frame_cap(e,core.env_int("AE3D_FRAME_CAP",60))
     }
-    engine.quality(e,engine.QUALITY_LOW)
+    preset = engine.quality(e,engine.QUALITY_LOW)
+    engine.quality_bloom(preset,true)
     engine.set_size(e,960,540)
     engine.set_title(e,"Rally - Forest stage")
     engine.set_time_of_day(e,15.0)
     engine.set_shadows(e,false)
     engine.set_exposure(e,0.22)
     r = Rally { auto_drive: true, view: core.env_int("RALLY_VIEW",3) }
+    r.quality.level = core.env_int("RALLY_QUALITY",2)
+    if r.quality.level < 0 || r.quality.level > 4 { r.quality.level = 2 }
+    r.quality.applied = -1
+    r.quality.adaptive = os.getenv("RALLY_QUALITY") == null
     r.hide_hud = core.env_int("RALLY_HUD",1) == 0
     r.profile = core.env_int("RALLY_PROFILE",0) == 1
     r.benchmark = core.env_int("RALLY_BENCH",0) == 1
@@ -600,8 +622,9 @@ main() {
     weather.set(w,weather.RAIN,0.78)
     // Keep the wet sky and surfaces while limiting the streaks and
     // their per-frame upload on virtual GPUs.
+    r.rain = w
     r.streaks = w.particles as *Model
-    w.count = 6200
+    w.count = detail.RAIN[r.quality.level]
     w.half_x = 18.0
     w.half_y = 10.0
     w.half_z = 18.0
