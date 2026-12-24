@@ -2,11 +2,14 @@
 // Time consecutive frame starts so present and GPU backpressure are included.
 import ae3d.platform
 
-const PASSES = 5
+const PASSES = 8
 const FULL = 0
 const NO_GLASS = 1
 const NO_DRIVER = 2
 const NO_INTERIOR = 3
+const NO_GROVE = 4
+const NO_RAIN = 5
+const NO_SSR = 6
 const WARMUP = 30
 const SAMPLE = 60
 const TOTAL = WARMUP+SAMPLE
@@ -23,6 +26,9 @@ variant_name(n: int) -> string {
     if n == NO_GLASS { return "no-glass" }
     if n == NO_DRIVER { return "no-driver" }
     if n == NO_INTERIOR { return "no-interior" }
+    if n == NO_GROVE { return "no-grove" }
+    if n == NO_RAIN { return "no-rain" }
+    if n == NO_SSR { return "no-ssr" }
     return "full"
 }
 
@@ -32,7 +38,7 @@ begin(b: *Trial, now: float) -> bool {
         println("bench ${variant_name(b.variant)}: ${ms} ms/frame, ${1000.0/ms} FPS, ${b.glass_ms/SAMPLE as float} ms glass CPU/frame")
         b.frame = 0
         b.runs = b.runs+1
-        if b.runs < PASSES { b.variant = b.runs%4 }
+        if b.runs < PASSES { b.variant = b.runs%(PASSES-1) }
     }
     if b.frame == WARMUP {
         b.started = now

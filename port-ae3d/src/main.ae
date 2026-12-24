@@ -247,7 +247,7 @@ update(state: ptr, go: *GameObject, delta: float) {
         ahead = 10.0
         if r.view == 3 { ahead = -3.0 }
         patch = stage.project(&r.track,car.x-ahead*sin(car.yaw),car.z-ahead*cos(car.yaw),car.index)
-        active = level > 0 && r.view <= 3
+        active = level > 0 && r.view <= 3 && r.trial.variant != bench.NO_SSR
         engine.set_ssr(e,active,patch.height-0.022,0.42)
     }
     if list.size(r.roads) > 0 {
@@ -258,7 +258,7 @@ update(state: ptr, go: *GameObject, delta: float) {
         }
     }
     studio.select_view(&r.rig,r.view == 4)
-    r.streaks.visible = !r.rig.active
+    r.streaks.visible = !r.rig.active && r.trial.variant != bench.NO_RAIN
     if r.rig.active {
         // Isolate the rig above the stage, retaining actual body roll and travel.
         center = core.vec3(0.0,500.0,0.0)
@@ -316,7 +316,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     // Explicit model visibility works on both GL and Vulkan.
     inside = inside_view(r.view)
     forest.flatten(r.patches,center,car.yaw,ticks as float*drive.DT,detail.BRUSH[level])
-    scenery.update(r.grove,center,car.yaw,ticks as float*drive.DT,level,r.rig.active)
+    scenery.update(r.grove,center,car.yaw,ticks as float*drive.DT,level,r.rig.active || r.trial.variant == bench.NO_GROVE)
     spray.update(&r.wake,car,&r.track,r.time,!inside && !r.rig.active)
     wet = inside && r.lens != null && r.trial.variant != bench.NO_GLASS
     if wet != r.refracting {

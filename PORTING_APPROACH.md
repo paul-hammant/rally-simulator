@@ -144,6 +144,6 @@ See [GAPS.md](GAPS.md) for dependency issues and [PROGRESS.md](port-ae3d/PROGRES
 
 ### Repeatable cockpit measurement
 
-Run `RALLY_BENCH=1 ./build/rally` with the window in the foreground. Each pass starts the car at the same point, advances four fixed ticks per rendered frame, discards the first 30 frames and times the next 60. The five passes show the full cockpit, remove only the glass overlay, remove only the driver body, remove only the five interior meshes, then repeat the full scene. The game exits after the last sample. This is a rendering test. Use `RALLY_PROFILE=1` separately to measure wall-clock simulation rate.
+Run `RALLY_BENCH=1 ./build/rally` with the window in the foreground. Each pass starts the car at the same point, advances four fixed ticks per rendered frame, discards the first 30 frames and times the next 60. The eight passes show the full cockpit, then omit one group at a time (glass, driver body, five interior meshes, instanced roadside scenery, rain streaks, screen-space reflections), then repeat the full scene. The rain pass hides drawing but keeps the weather simulation active. Compare both full passes to spot changes in host load. The game exits after the last sample. This is a rendering test. Use `RALLY_PROFILE=1` separately to measure wall-clock simulation rate.
 
 Compare both full runs before attributing a difference to a particular effect. Vsync can hide improvements at the refresh limit. Glass CPU time includes projection and HUD submission, excluding the GPU work.
