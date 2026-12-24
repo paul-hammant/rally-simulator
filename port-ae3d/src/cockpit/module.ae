@@ -87,10 +87,10 @@ pose_hand(driver: *Model, glove: *Model, hand: int, steer: float) {
     }
 }
 
-illuminate(m: *Model, w: Windows, center: Vec3, right: Vec3, up: Vec3, studio: float) {
+illuminate(m: *Model, w: Windows, center: Vec3, right: Vec3, up: Vec3, studio: float, travel: float) {
     core.model_set_uniform_vec3(m,"cabOrigin",center)
     core.model_set_uniform_vec3(m,"cabRight",right)
     core.model_set_uniform_vec3(m,"cabUp",up)
     core.model_set_uniform_vec3(m,"windscreen",core.vec3(w.upper,w.lower,studio))
-    core.model_set_uniform_vec3(m,"sideGlass",core.vec3(w.left,w.right,0.0))
+    core.model_set_uniform_vec3(m,"sideGlass",core.vec3(w.left,w.right,travel))
 }

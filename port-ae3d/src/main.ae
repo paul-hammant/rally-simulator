@@ -74,6 +74,7 @@ struct Rally {
     steering: *Model
     wheel: ptr[4]
     lamps: ptr[6]
+    mirrors: ptr[2]
     view: int
     auto_drive: bool
     hide_hud: bool
@@ -274,15 +275,16 @@ update(state: ptr, go: *GameObject, delta: float) {
     core.model_set_rotation(r.blade,core.quat_rotate(wiper.angle(r.time),core.vec3(0.0,0.0,1.0)))
     wheel_angle = stage.clamp(car.steer*4.2,-1.75,1.75)+r.motion.vibration
     core.model_set_rotation(r.steering,core.quat_rotate(wheel_angle,core.vec3(0.0,0.0,1.0)))
-    if r.grove != null && r.view != 3 {
+    if r.grove != null {
         w = daylight.sample(&r.track,car.x,car.z,car.yaw)
         sideAxis = core.quat_apply(pose,right)
         roofAxis = core.quat_apply(pose,up)
         room = 0.0
         if r.rig.active { room = 1.0 }
-        cockpit.illuminate(r.driver,w,center,sideAxis,roofAxis,room)
-        for i in 0..2 { cockpit.illuminate(r.glove[i] as *Model,w,center,sideAxis,roofAxis,room) }
-        for i in 0..5 { cockpit.illuminate(r.cabin[i] as *Model,w,center,sideAxis,roofAxis,room) }
+        for i in 0..2 { cockpit.illuminate(r.mirrors[i] as *Model,w,center,sideAxis,roofAxis,room,car.travel) }
+        cockpit.illuminate(r.driver,w,center,sideAxis,roofAxis,room,car.travel)
+        for i in 0..2 { cockpit.illuminate(r.glove[i] as *Model,w,center,sideAxis,roofAxis,room,0.0) }
+        for i in 0..5 { cockpit.illuminate(r.cabin[i] as *Model,w,center,sideAxis,roofAxis,room,0.0) }
     }
     if r.posed {
         cockpit.sync_basis(r.driver,"bodyBasis")
@@ -550,7 +552,8 @@ main() {
                         rotate(0.0,-side*16.0,0.0)
                         sphere(1.0,16,10) { scale3(0.12,0.061,0.071) glossy(0.50,0.085,0.01) }
                         sphere(1.0,16,10) { position(0.0,0.0,0.045) scale3(0.104,0.051,0.031) glossy(0.018,0.021,0.024) }
-                        sphere(1.0,16,10) { position(0.0,0.0,0.059) scale3(0.095,0.043,0.019) glossy(0.14,0.19,0.19) }
+                        glassFace = sphere(1.0,24,16) { position(0.0,0.0,0.059) scale3(0.095,0.043,0.019) glossy(0.14,0.19,0.19) }
+                        r.mirrors[i] = glassFace.model
                     }
                 }
             }
@@ -729,6 +732,7 @@ main() {
         for i in 1..5 { cockpit.shade(lighting,r.cabin[i] as *Model,0) }
         for i in 0..2 { cockpit.shade(lighting,r.glove[i] as *Model,1) }
         cockpit.shade(lighting,r.driver,2)
+        for i in 0..2 { cockpit.shade(lighting,r.mirrors[i] as *Model,4) }
     }
     studio.collect(&r.rig,scenedsl.models(race))
     objects = scenedsl.place(e,race)

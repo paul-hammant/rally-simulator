@@ -4,7 +4,7 @@ import std.quote
 import ae3d.core
 import ae3d.gpu (vertex, fragment)
 import surfaces
-import ae3d.shaderlib (vec2, vec3, vec4, Texture, zero_mat4, mul, mul_m3, xyz, texture, rgb, discard, mix_v3, splat3, normalize, dot, cross, reflect, pow, max, min, abs, clamp, smoothstep, sin, cos, floor, floor_v2, floor_v3, fract, fract_v2)
+import ae3d.shaderlib (vec2, vec3, vec4, Texture, zero_mat4, mul, mul_m3, xyz, texture, rgb, discard, mix_v3, splat3, normalize, dot, atan2, cross, reflect, pow, max, min, abs, clamp, smoothstep, sin, cos, floor, floor_v2, floor_v3, fract, fract_v2)
 
 struct CabinVertex {
     position: vec3
@@ -19,6 +19,7 @@ struct CabinLight {
     tex: vec2
     light: vec3
     shine: float
+    reflected: vec3
 }
 
 // Shortest rotation from a rest bone to its posed direction.
@@ -76,6 +77,24 @@ window_light(delta: vec3, n: vec3, area: float) -> float {
     return (0.12+0.88*facing)*area/(area+dot(delta,delta))
 }
 
+// Moving sky, fir silhouettes and dark ground in car space. The two
+// sides scroll in opposite directions as the car passes a stand.
+@quotable
+woods(ray: vec3, travel: float) -> vec3 {
+    d = normalize(ray)
+    direction = 1.0
+    if d.x < 0.0 { direction = -1.0 }
+    a = atan2(d.x,-d.z)*3.5+direction*travel*0.12
+    tree = floor(a)
+    seed = fract(sin(tree*127.1+direction*31.0)*4375.85)
+    edge = abs(fract(a)-0.5+(seed-0.5)*0.18)
+    top = 0.14+seed*0.43-edge*(0.9+0.45*seed)+0.026*sin(edge*69.0)
+    sky = vec3(0.64,0.74,0.80)
+    pine = vec3(0.035,0.065,0.057)+splat3(seed*0.055)
+    trees = mix_v3(pine,sky,smoothstep(top-0.038,top+0.038,d.y))
+    return mix_v3(vec3(0.068,0.079,0.084),trees,smoothstep(-0.17,0.015,d.y))
+}
+
 lighting() -> Shader {
     cabOrigin = splat3(0.0)
     cabRight = splat3(0.0)
@@ -122,6 +141,10 @@ lighting() -> Shader {
         }
         world = mul(model,vec4(p,1.0))
         n = normalize(mul_m3(model,localNormal))
+        if kind == 4 {
+            // Flatten the sphere normal to a slightly convex mirror.
+            n = normalize(mul_m3(model,vec3(localNormal.x*0.032,0.05+localNormal.y*0.055,1.0)))
+        }
         eye = normalize(viewPos-xyz(world))
         sky = clamp(0.48+0.42*n.y-0.12*n.z,0.0,1.0)
         aft = cross(cabRight,cabUp)
@@ -138,11 +161,16 @@ lighting() -> Shader {
         lit = vec3(0.87,0.94,1.0)*(0.11+0.36*sky)+vec3(0.87,0.95,1.0)*front*0.68+vec3(0.72,0.92,0.83)*sides
         if windscreen.z>0.5 { lit = vec3(0.87,0.94,1.0)*(0.13+0.79*sky) }
         rim = 0.022*pow(1.0-abs(dot(n,eye)),3.0)*sky+0.035*pow(max(0.0,reflect(eye*(-1.0),n).y),8.0)
+        ray = reflect(eye*(-1.0),n)
+        cabRay = vec3(dot(ray,cabRight),dot(ray,cabUp),dot(ray,aft))
         return CabinLight { position:mul(viewProjection,world), headWeight:mask,
-                            localPos:v.position, tex:coords, light:lit, shine:rim }
+                            localPos:v.position, tex:coords, light:lit, shine:rim, reflected:cabRay }
     }
     ps = fragment("cabin_light") quote | f: CabinLight | {
         if f.headWeight > 0.4 { discard() }
+        if kind == 4 {
+            return vec4(woods(f.reflected,sideGlass.z)*vec3(0.76,0.91,0.94),1.0)
+        }
         albedo = diffuseColor
         if kind == 1 || kind == 2 { albedo = rgb(texture(textureSampler,f.tex)) }
         if kind == 3 {

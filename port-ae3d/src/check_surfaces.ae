@@ -52,6 +52,7 @@ main() {
     binding(vs,"vec3 wristR")
     binding(vs,"vec3 cuff")
     binding(driver.fragment_source,"int kind")
+    binding(driver.fragment_source,"vec3 sideGlass")
     binding(driver.fragment_source,"vec3 diffuseColor")
     lens = refraction.create_lens()
     source = gpu.emit_glsl(lens,gpu.GL)
