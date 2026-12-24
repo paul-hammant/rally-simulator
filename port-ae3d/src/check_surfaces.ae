@@ -24,6 +24,7 @@ save(name: string, shader: Shader) {
 
 main() {
     save("foliage",surfaces.foliage())
+    save("verge",surfaces.specimen())
     road = surfaces.road()
     save("road",road)
     binding(road.fragment_source,"vec3 vehicle")

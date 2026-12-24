@@ -4,6 +4,7 @@ import std.fs
 import stage
 import drive
 import forest
+import scenery
 import spray
 import studio
 import controller
@@ -54,6 +55,7 @@ struct Rally {
     glove: ptr[2]
     roads: ptr
     patches: ptr
+    grove: *Grove
     lens: *GpuShader
     lensProgram: *QuotedSpirv
     refracting: bool
@@ -276,6 +278,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     // Explicit model visibility works on both GL and Vulkan.
     inside = inside_view(r.view)
     forest.flatten(r.patches,center,car.yaw,ticks as float*drive.DT,detail.BRUSH[level])
+    scenery.update(r.grove,center,car.yaw,ticks as float*drive.DT,level,r.rig.active)
     spray.update(&r.wake,car,&r.track,r.time,!inside && !r.rig.active)
     wet = inside && r.lens != null && r.trial.variant != bench.NO_GLASS
     if wet != r.refracting {
@@ -424,6 +427,7 @@ main() {
     r.patches = list.new()
     vk = core.text(os.getenv("AE3D_API")) == "vulkan" && core.env_int("RALLY_SHADERS",1) == 1
     if vk { r.hooks = rallyhooks.stage_hooks() }
+    if simple_gl { r.grove = scenery.build(e,&r.track) }
     forest.build(e,&r.track,simple_gl,r.roads,r.patches,r.hooks)
     r.posed = simple_gl || vk
     if r.posed && core.env_int("RALLY_REFRACTION",1) == 1 {
@@ -720,5 +724,6 @@ main() {
     list.free(r.rig.rig_parts)
     list.free(objects)
     forest.release(r.patches)
+    scenery.release(r.grove)
     list.free(r.roads)
 }

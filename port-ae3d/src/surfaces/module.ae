@@ -4,7 +4,7 @@ import std.quote
 import ae3d.core
 import ae3d.gpu
 import ae3d.gpu (GpuShader, vertex, fragment)
-import ae3d.shaderlib (vec2, vec3, vec4, Texture, zero_mat4, mul, texture, rgb, discard, mix, mix_v3, max, length_v2, length_v3, exp, sin, smoothstep, pow, clamp, abs, normalize)
+import ae3d.shaderlib (vec2, vec3, vec4, mat4, xyz, mul_m3, Texture, zero_mat4, mul, texture, rgb, discard, mix, mix_v3, max, length_v2, length_v3, exp, sin, smoothstep, pow, clamp, abs, normalize)
 extern exit(code: int)
 
 pair(vs: *GpuShader, ps: *GpuShader) -> Shader {
@@ -105,6 +105,36 @@ road() -> Shader {
         wet = texture(textureSampler,f.tex*0.21).y
         surface = wet_asphalt(f.tex,f.eye,stone,sx,sy,wet,viewPos,vehicle,forward)
         return vec4(mix_v3(surface,vec3(0.28,0.33,0.36),smoothstep(12.0,100.0,length_v3(f.eye))),1.0)
+    }
+    return pair(vs,ps)
+}
+
+struct InstanceVertex {
+    position: vec3
+    normal: vec3
+    uv: vec2
+    instance_model: mat4
+}
+
+// Objects share one mesh per species. Do the changing light and haze
+// per vertex so overlapping blades only need a texture lookup and cutout.
+specimen() -> Shader {
+    viewProjection = zero_mat4()
+    viewPos = vec3(0.0,0.0,0.0)
+    textureSampler = Texture {image:null}
+    vs = vertex("verge") quote | v: InstanceVertex | {
+        world = mul(v.instance_model,vec4(v.position,1.0))
+        d = length_v3(xyz(world)-viewPos)
+        haze = 1.0-exp(-0.008*max(0.0,d-4.0)-0.000105*d*d)
+        n = normalize(mul_m3(v.instance_model,v.normal))
+        sun = 0.54+0.32*n.y+0.13*sin(0.46*world.x+0.29*world.z)
+        return Canopy { position:mul(viewProjection,world), tex:v.uv, mist:haze, shade:sun }
+    }
+    ps = fragment("verge_colour") quote | f: Canopy | {
+        sampleColour = texture(textureSampler,f.tex)
+        if sampleColour.w < 0.19 { discard() }
+        light = rgb(sampleColour)*f.shade*vec3(0.87,0.97,1.0)
+        return vec4(mix_v3(light,vec3(0.31,0.365,0.39),f.mist),1.0)
     }
     return pair(vs,ps)
 }

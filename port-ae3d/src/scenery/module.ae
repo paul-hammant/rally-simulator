@@ -1,0 +1,148 @@
+// Decorative meshes have their own sequence. The track and collision
+// tree grid stay identical for every graphics preset.
+import std.heap
+import std.list
+import ae3d.core
+import ae3d.engine
+import ae3d.loader
+import stage
+import brush
+import surfaces
+extern sin(x: float) -> float
+extern cos(x: float) -> float
+extern fabs(x: float) -> float
+extern exit(code: int)
+
+const STONE = 0
+const BOULDER = 1
+const STUMP = 2
+const LOG = 3
+const GRASS = 4
+const BATCHES = 5
+
+struct Spot {
+    root: Vec3
+    size: float
+    angle: float
+    kind: int
+    bent: float
+}
+
+struct Grove {
+    spots: ptr
+    model: ptr[BATCHES]
+    used: int[BATCHES]
+    seed: int
+}
+
+random(g: *Grove) -> float {
+    g.seed = g.seed*16807%65521
+    return g.seed as float/65521.0
+}
+
+batch(g: *Grove, e: *Engine, kind: int, name: string, program: Shader) {
+    m = loader.load_obj_instanced("art/${name}.obj",true,1024)
+    if m == null { println("Missing scenery mesh ${name}. Run build.sh") exit(1) }
+    core.model_set_texture(m,"art/${name}.png")
+    core.model_set_casts_shadow(m,false)
+    core.model_set_double_sided(m,true)
+    core.model_set_shader(m,program)
+    g.model[kind] = m as ptr
+    engine.add_model(e,m)
+}
+
+add(g: *Grove, root: Vec3, kind: int, size: float, angle: float) {
+    s = heap.new(Spot)
+    s.root = root
+    s.kind = kind
+    s.size = size
+    s.angle = angle
+    list.add_raw(g.spots,s as ptr)
+}
+
+build(e: *Engine, t: *Track) -> *Grove {
+    g = heap.new(Grove)
+    g.spots = list.new()
+    g.seed = 77
+    program = surfaces.specimen()
+    batch(g,e,STONE,"stone",program)
+    batch(g,e,BOULDER,"boulder",program)
+    batch(g,e,STUMP,"stump",program)
+    batch(g,e,LOG,"log",program)
+    batch(g,e,GRASS,"tuft",program)
+    for i in 0..t.n {
+        for k in 0..7 {
+            side = 1.0
+            if random(g)<0.5 { side = -1.0 }
+            kind = GRASS
+            width = 3.25+random(g)*1.65
+            size = 0.75+random(g)*1.32
+            sink = 0.014
+            if k == 0 {
+                kind = STONE
+                width = 3.0+random(g)*1.6
+                size = 0.035+random(g)*0.09
+            } else if k == 1 {
+                if random(g)>0.64 { continue }
+                kind = BOULDER
+                width = 3.6+random(g)*8.4
+                size = 0.16+0.66*random(g)*random(g)
+                sink = size*0.18
+            } else if k == 2 {
+                if random(g)>0.08 { continue }
+                kind = STUMP
+                if random(g)>0.5 { kind = LOG }
+                width = 6.4+random(g)*6.6
+                size = 0.85+random(g)*0.5
+                sink = 0.03
+            }
+            along = random(g)*t.ds
+            x = t.x[i]-side*width*t.tz[i]+along*t.tx[i]
+            z = t.z[i]+side*width*t.tx[i]+along*t.tz[i]
+            if fabs(stage.project(t,x,z,i).lat)<width-0.4 { continue }
+            add(g,core.vec3(x,stage.ground(t,x,z,i)-sink,z),kind,size,random(g)*stage.TAU)
+        }
+    }
+    return g
+}
+
+place(g: *Grove, kind: int, root: Vec3, scale: Vec3, angle: float) {
+    i = g.used[kind]
+    if i >= 1024 { return }
+    core.model_set_instance_transform(g.model[kind] as *Model,i,root,scale,core.quat_rotate(angle,core.vec3(0.0,1.0,0.0)))
+    g.used[kind] = i+1
+}
+
+update(g: *Grove, center: Vec3, yaw: float, dt: float, level: int, studio: bool) {
+    if g == null { return }
+    for k in 0..BATCHES { g.used[k] = 0 }
+    sx = sin(yaw)
+    cz = cos(yaw)
+    near = 10.0+level as float*3.0
+    far = 27.0+level as float*6.0
+    for i in 0..list.size(g.spots) {
+        s = list.get_raw(g.spots,i) as *Spot
+        dx = s.root.x-center.x
+        dz = s.root.z-center.z
+        d2 = dx*dx+dz*dz
+        if s.kind == GRASS && (s.bent > 0.0 || d2 < 25.0) {
+            s.bent = brush.bend(s.bent,brush.pressure(dx,dz,sx,cz,0.22*s.size),dt)
+        }
+        if studio || d2 > far*far { continue }
+        if (s.kind == STONE || s.kind == GRASS) && d2 > near*near { continue }
+        h = s.size*(1.0-s.bent*0.95)
+        place(g,s.kind,s.root,core.vec3(s.size,h,s.size),s.angle)
+    }
+    for k in 0..BATCHES {
+        m = g.model[k] as *Model
+        m.visible = g.used[k] > 0
+        core.model_set_instance_draw_count(m,g.used[k])
+    }
+}
+
+release(g: *Grove) {
+    if g == null { return }
+    for i in 0..list.size(g.spots) { heap.free(list.get_raw(g.spots,i) as *Spot) }
+    list.free(g.spots)
+    heap.free(g)
+}
