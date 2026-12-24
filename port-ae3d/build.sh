@@ -18,5 +18,6 @@ ae build src/check.ae -o build/check
 ./build/check
 ae build src/check_controller.ae --quick -o build/check_controller
 ./build/check_controller
+./check-shaders.sh
 ae build src/main.ae "$@" -o build/rally.next
 mv build/rally.next build/rally

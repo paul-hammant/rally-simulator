@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+mkdir -p build
+ae build src/check_surfaces.ae --quick -o build/check_surfaces
+./build/check_surfaces
+if command -v glslangValidator >/dev/null; then
+    for shader in foliage road driver; do
+        glslangValidator -l "build/$shader.vert" "build/$shader.frag"
+    done
+else
+    echo "Skipping external GLSL validation (glslangValidator unavailable)"
+fi

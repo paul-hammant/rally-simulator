@@ -1,14 +1,49 @@
+// gpu.link checks varyings. Also check names used by the renderer and
+// core.model_set_uniform_* since those bindings cross the DSL boundary.
 import std.file
+import std.string
 import surfaces
+import cabinshader
 import ae3d.core
 extern exit(code: int)
 
+binding(source: string, declaration: string) {
+    if string.contains(source,"uniform ${declaration};") == 0 {
+        println("Missing shader uniform ${declaration}")
+        exit(1)
+    }
+}
+
 save(name: string, shader: Shader) {
+    binding(shader.vertex_source,"mat4 viewProjection")
+    binding(shader.vertex_source,"vec3 viewPos")
+    binding(shader.fragment_source,"sampler2D textureSampler")
     if file.write("build/${name}.vert",shader.vertex_source) != "" { exit(1) }
     if file.write("build/${name}.frag",shader.fragment_source) != "" { exit(1) }
 }
 
 main() {
     save("foliage",surfaces.foliage())
-    save("road",surfaces.road())
+    road = surfaces.road()
+    save("road",road)
+    binding(road.fragment_source,"vec3 vehicle")
+    binding(road.fragment_source,"vec3 forward")
+    binding(road.fragment_source,"vec3 viewPos")
+    binding(road.fragment_source,"sampler2D normalMap")
+    driver = cabinshader.lighting()
+    save("driver",driver)
+    vs = driver.vertex_source
+    binding(vs,"mat4 model")
+    binding(vs,"int kind")
+    binding(vs,"int hideHead")
+    binding(vs,"vec3 headPose")
+    binding(vs,"vec3 headShift")
+    binding(vs,"vec3 elbowL")
+    binding(vs,"vec3 elbowR")
+    binding(vs,"vec3 wristL")
+    binding(vs,"vec3 wristR")
+    binding(vs,"vec3 cuff")
+    binding(driver.fragment_source,"int kind")
+    binding(driver.fragment_source,"vec3 diffuseColor")
+    println("Quoted shader links and uniform bindings passed")
 }
