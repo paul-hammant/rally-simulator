@@ -411,7 +411,8 @@ main() {
     }
     if scenedsl.errors(race) > 0 { println(scenedsl.error(race)) exit(1) }
     if simple_gl {
-        for i in 0..5 { cockpit.shade(r.cabin[i] as *Model,0) }
+        cockpit.shade(r.cabin[0] as *Model,3)
+        for i in 1..5 { cockpit.shade(r.cabin[i] as *Model,0) }
         for i in 0..2 { cockpit.shade(r.glove[i] as *Model,1) }
         cockpit.shade(r.driver,2)
     }
