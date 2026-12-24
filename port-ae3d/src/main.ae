@@ -302,6 +302,12 @@ main() {
         os.setenv("AE3D_MESH_CACHE","cache/meshes")
     }
     e = engine.new()
+    // virgl can stall for hundreds of milliseconds on a synced swap.
+    // Pace with the engine clock and honour explicit display preferences.
+    if core.text(os.getenv("AE3D_API")) == "opengl" && core.env_int("RALLY_VSYNC",0) == 0 {
+        engine.set_vsync(e,0)
+        engine.set_frame_cap(e,core.env_int("AE3D_FRAME_CAP",60))
+    }
     engine.quality(e,engine.QUALITY_LOW)
     engine.set_size(e,960,540)
     engine.set_title(e,"Rally - Forest stage")
