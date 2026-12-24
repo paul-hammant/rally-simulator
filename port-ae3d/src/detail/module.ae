@@ -34,7 +34,8 @@ measure(q: *Settings, dt: float) {
     q.seconds = q.seconds+dt
     q.frames = q.frames+1
     if q.seconds < 1.5 { return }
-    if q.seconds > q.frames as float*0.021 { q.slow = q.slow+1 }
+    // Hold native resolution while the average meets the driving target.
+    if q.seconds > q.frames as float/30.0+0.000001 { q.slow = q.slow+1 }
     else { q.slow = 0 }
     q.frames = 0
     q.seconds = 0.0

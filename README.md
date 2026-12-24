@@ -22,7 +22,7 @@ The game starts on autopilot in chase view. Press an arrow or WASD to take over.
 
 On a gamepad, steer with the left stick, accelerate with the right trigger, brake with the left trigger and pull the handbrake with A or the right bumper. The bindings have been tested with injected inputs.
 
-Quality starts at High and drops after two slow 1.5-second intervals. Press Q to take manual control for the session. Set `RALLY_QUALITY=0` through `4` at launch to lock Low, Medium, High, Ultra or Maximum.
+Quality starts at High and drops after two consecutive 1.5-second intervals averaging below 30 FPS. Press Q to take manual control for the session. Set `RALLY_QUALITY=0` through `4` at launch to lock Low, Medium, High, Ultra or Maximum.
 
 ```sh
 RALLY_VIEW=1 RALLY_PROFILE=1 ./port-ae3d/build/rally

@@ -24,6 +24,8 @@ sample(f: ptr, value: float) {
 
 main() {
     q = Settings {level:2, adaptive:true}
+    for i in 0..180 { detail.measure(&q,1.0/30.0) }
+    check(q.level == 2 && q.slow == 0,"adaptive High holds at 30 FPS")
     for i in 0..80 { detail.measure(&q,0.04) }
     check(q.level == 1,"auto quality drops one rung after sustained load")
     detail.cycle(&q)
