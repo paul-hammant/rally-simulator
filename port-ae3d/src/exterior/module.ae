@@ -1,0 +1,99 @@
+// A wide exterior picture stays on the GPU. The main shaders borrow the
+// material's unused emissive slot. Never sample a view while writing it.
+import ae3d.core
+import ae3d.engine
+import std.list
+
+struct Exterior {
+    enabled: bool
+    view: int
+    camera: *Camera
+    models: ptr
+    hidden: ptr
+    receivers: ptr
+    last: float
+    ready: bool
+}
+
+init(p: *Exterior, models: @keep ptr, enabled: bool) {
+    p.enabled = enabled
+    p.models = models
+    p.hidden = list.new()
+    p.receivers = list.new()
+}
+
+bind(p: *Exterior, id: int) {
+    for i in 0..list.size(p.receivers) {
+        m = list.get_raw(p.receivers,i) as *Model
+        core.material_set_emissive_id(m.material,id)
+    }
+}
+
+// Vertical field of view 90 degrees, aspect 2. The capture has a level
+// horizon so the same image can also be addressed by world-space rays.
+prepare(p: *Exterior, e: *Engine, center: Vec3, forward: Vec3, now: float, active: bool) -> bool {
+    if !p.enabled { return false }
+    if !active {
+        if p.ready { bind(p,0) }
+        p.ready = false
+        return false
+    }
+    if p.ready && now>=p.last && now-p.last < 0.16 && core.v3_dot(p.camera.front,forward)>0.992 {
+        return false
+    }
+    if p.view == 0 {
+        p.view = engine.view_new(e,192,96)
+        if p.view == 0 {
+            p.enabled = false
+            println("Exterior view unavailable, using tree coverage")
+            return false
+        }
+        p.camera = core.camera_new(192,96)
+        core.camera_set_fov(p.camera,90.0)
+        core.camera_set_far(p.camera,100.0)
+    }
+    eye = core.v3_add(center,core.vec3(0.0,1.22,0.0))
+    core.camera_set_position(p.camera,eye)
+    core.camera_look_at(p.camera,core.v3_add(eye,forward))
+    p.last = now
+    return true
+}
+
+capture(p: *Exterior, e: *Engine, streaks: *Model) {
+    bind(p,0)
+    // The scene DSL contains the car and studio. All stage batches were
+    // added separately. Restore precisely the visible subset afterwards.
+    for i in 0..list.size(p.models) {
+        m = list.get_raw(p.models,i) as *Model
+        if m.visible {
+            list.add_raw(p.hidden,m as ptr)
+            m.visible = false
+        }
+    }
+    rain = streaks.visible
+    streaks.visible = false
+    // Ae3D 42be86e1 allocates cloud history only for the main GL view.
+    cover = e.cloud_cover
+    wind = e.cloud_wind
+    engine.set_clouds(e,0.0,wind)
+    engine.view_render(e,p.view,p.camera)
+    engine.set_clouds(e,cover,wind)
+    streaks.visible = rain
+    for i in 0..list.size(p.hidden) {
+        m = list.get_raw(p.hidden,i) as *Model
+        m.visible = true
+    }
+    list.clear(p.hidden)
+    bind(p,engine.view_texture(e,p.view))
+    p.ready = true
+}
+
+release(p: *Exterior,e: *Engine) {
+    if p.view != 0 {
+        bind(p,0)
+        engine.view_free(e,p.view)
+        core.camera_free(p.camera)
+    }
+    list.free(p.hidden)
+    list.free(p.receivers)
+}

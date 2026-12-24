@@ -36,6 +36,8 @@ main() {
     driver = cabinshader.lighting()
     save("driver",driver)
     vs = driver.vertex_source
+    binding(vs,"int hasEmissiveMap")
+    binding(vs,"sampler2D emissiveMap")
     binding(vs,"vec3 cabOrigin")
     binding(vs,"vec3 cabRight")
     binding(vs,"vec3 cabUp")

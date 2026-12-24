@@ -114,6 +114,8 @@ lighting() -> Shader {
     cuff = splat3(0.0)
     kind = 0
     hideHead = 0
+    hasEmissiveMap = 0
+    emissiveMap = Texture {image:null}
     textureSampler = Texture {image:null}
     diffuseColor = splat3(0.0)
 
@@ -167,6 +169,17 @@ lighting() -> Shader {
         front = high*windscreen.x+low*windscreen.y*sill
         sides = (left*sideGlass.x+right*sideGlass.y)*sill
         lit = vec3(0.87,0.94,1.0)*(0.11+0.36*sky)+vec3(0.87,0.95,1.0)*front*0.68+vec3(0.72,0.92,0.83)*sides
+        if hasEmissiveMap != 0 {
+            // Four broad regions of the wide exterior view. Sample in the
+            // vertex stage, leaving the fragment cost independent of area.
+            skyLight = rgb(texture(emissiveMap,vec2(0.50,0.72)))
+            roadLight = rgb(texture(emissiveMap,vec2(0.50,0.36)))
+            leftLight = rgb(texture(emissiveMap,vec2(0.09,0.53)))
+            rightLight = rgb(texture(emissiveMap,vec2(0.91,0.53)))
+            outside = skyLight*high+roadLight*low*sill
+            doors = (leftLight*left+rightLight*right)*sill
+            lit = lit*0.74+(outside+doors)*0.37+splat3(0.044)
+        }
         if windscreen.z>0.5 { lit = vec3(0.87,0.94,1.0)*(0.13+0.79*sky) }
         rim = 0.022*pow(1.0-abs(dot(n,eye)),3.0)*sky+0.035*pow(max(0.0,reflect(eye*(-1.0),n).y),8.0)
         ray = reflect(eye*(-1.0),n)
