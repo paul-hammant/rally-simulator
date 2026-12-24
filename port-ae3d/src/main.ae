@@ -296,6 +296,11 @@ main() {
     problem = os.chdir(path.dirname(executable))
     if problem != "" { println(problem) exit(1) }
     if os.getenv("AE3D_API") == null { os.setenv("AE3D_API","opengl") }
+    // The executable starts in the asset directory, without the nested
+    // build directory that would normally enable ae3d's OBJ parse cache.
+    if os.getenv("AE3D_MESH_CACHE") == null {
+        os.setenv("AE3D_MESH_CACHE","cache/meshes")
+    }
     e = engine.new()
     engine.quality(e,engine.QUALITY_LOW)
     engine.set_size(e,960,540)
