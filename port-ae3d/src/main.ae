@@ -316,7 +316,6 @@ update(state: ptr, go: *GameObject, delta: float) {
     // Explicit model visibility works on both GL and Vulkan.
     inside = inside_view(r.view)
     forest.flatten(r.patches,center,car.yaw,ticks as float*drive.DT,detail.BRUSH[level])
-    scenery.update(r.grove,center,car.yaw,ticks as float*drive.DT,level,r.rig.active || r.trial.variant == bench.NO_GROVE)
     spray.update(&r.wake,car,&r.track,r.time,!inside && !r.rig.active)
     wet = inside && r.lens != null && r.trial.variant != bench.NO_GLASS
     if wet != r.refracting {
@@ -370,6 +369,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     if r.view == 3 || r.view == 4 { core.camera_set_roll(cam,0.0) }
     else { core.camera_set_roll(cam,-car.roll) }
 
+    scenery.update(r.grove,center,car.yaw,ticks as float*drive.DT,level,r.rig.active || r.trial.variant == bench.NO_GROVE,cam)
     volume = 1.0
     if r.muted || r.paused { volume = 0.0 }
     synth.set_bus_volume(r.mixer,"stage",volume)

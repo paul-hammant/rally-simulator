@@ -152,9 +152,10 @@ place(g: *Grove, kind: int, root: Vec3, scale: Vec3, angle: float) {
     g.used[kind] = i+1
 }
 
-update(g: *Grove, center: Vec3, yaw: float, dt: float, level: int, studio: bool) {
+update(g: *Grove, center: Vec3, yaw: float, dt: float, level: int, studio: bool, cam: *Camera) {
     if g == null { return }
     for k in 0..BATCHES { g.used[k] = 0 }
+    frustum = core.camera_frustum(cam)
     sx = sin(yaw)
     cz = cos(yaw)
     near = 10.0+level as float*3.0
@@ -173,6 +174,16 @@ update(g: *Grove, center: Vec3, yaw: float, dt: float, level: int, studio: bool)
             }
             if studio || d2 > reach*reach { continue }
             if s.kind != PINE && d2 > far*far*2.25 { continue }
+            // Enclose the crown, trunk and full width of the rotating card.
+            // Flattened plants keep their original horizontal radius.
+            half = 0.9
+            radius = 1.6
+            if s.kind == PINE { half = 7.5 radius = 9.0 }
+            if s.kind == YOUNG { half = 3.15 radius = 4.4 }
+            if s.kind == FERN { half = 0.26 radius = 0.9 }
+            mid = s.root
+            mid.y = mid.y+half*s.size*(1.0-0.975*s.bent)
+            if !core.frustum_intersects_sphere(&frustum,mid,radius*s.size) { continue }
             close = 5.0+level as float
             middle = 9.0+level as float*2.0
             if s.kind == PINE { close = close+2.0 middle = middle+5.0 }
@@ -193,6 +204,10 @@ update(g: *Grove, center: Vec3, yaw: float, dt: float, level: int, studio: bool)
         }
         if studio || d2 > far*far { continue }
         if (s.kind == STONE || s.kind == GRASS) && d2 > near*near { continue }
+        bound = 1.6
+        if s.kind == LOG { bound = 2.4 }
+        if s.kind == GRASS { bound = 0.4 }
+        if !core.frustum_intersects_sphere(&frustum,s.root,bound*s.size) { continue }
         h = s.size*(1.0-s.bent*0.95)
         place(g,s.kind,s.root,core.vec3(s.size,h,s.size),s.angle)
     }
