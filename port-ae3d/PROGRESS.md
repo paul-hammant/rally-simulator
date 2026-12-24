@@ -103,3 +103,9 @@ The quoted windscreen shader adds a short radial blur at speed. Mirrors and road
 The road, foliage and cabin now use paired Aether quotes. The windscreen already used a quoted fragment pass. Run `./check-shaders.sh` to inspect the generated mesh programs.
 
 Compared the last frames of two `RALLY_BENCH=1 RALLY_HUD=0` runs on virgl, before and after migration. At 960 × 541, 93.15% of RGB pixels matched exactly. Mean absolute channel difference was 0.188 out of 255. The two full cockpit passes took 24.36 and 23.99 ms/frame before, 24.05 and 27.11 ms/frame after. This comparison checks one camera and does not establish a speed improvement.
+
+## Vulkan shader pass
+
+The windscreen uses the same Aether quote on both backends. Vulkan now runs lit hooks for the driver, gloves, cabin, asphalt and vegetation. The ten generated SPIR-V stages passed validation. The optimized OpenGL build passed all five camera checks, including the lower cockpit check.
+
+In a single llvmpipe session, switching through all five views showed the wet road, tail lamp glow, driver in the studio and wiper streaks. The dashboard and parts of the car were black. Software Vulkan ran at 1–4 FPS in this test. Keep OpenGL selected for driving. See [GAPS.md](../GAPS.md) for reproduction details.

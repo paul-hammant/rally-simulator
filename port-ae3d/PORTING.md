@@ -27,6 +27,7 @@ The program links against system libraries including GLFW, libc and libm. Use `l
 | Arm targets, driver pose and cockpit lighting | [cockpit](src/cockpit/module.ae), [cabinshader](src/cabinshader/module.ae) |
 | Live dashboard texture | [instruments](src/instruments/module.ae) |
 | Projected rain, blade motion and GPU refraction | [glass](src/glass/module.ae), [wiper](src/wiper/module.ae), [refraction](src/refraction/module.ae) |
+| Vulkan scene hooks and mesh bindings | [rallyhooks](src/rallyhooks/module.ae), [vkstage](src/vkstage/module.ae) |
 | Rear tyre spray | [spray](src/spray/module.ae) |
 | Offline geometry decoder, mesh simplification, tree and shrub projections | [tools/art.py](tools/art.py) |
 | Offline coupe bodywork, livery, rim and wheel meshes | [tools/coupe.py](tools/coupe.py) |
@@ -35,7 +36,15 @@ The windscreen uses an Aether `fragment("rally_rain") quote` block. Its texture 
 
 The mesh programs pair a typed `vertex(...) quote` with a `fragment(...) quote`. A struct carries the interpolated values between them. See `foliage()` for the smallest example and `@quotable` in the cabin shader for reusable bone rotations. At startup `surfaces.pair` checks the varyings with `gpu.link`, emits OpenGL 4.1 sources once per pair and frees the quote trees. Models share the generated sources. Ae3D supplies the matrices and textures, and the game updates pose and car uniforms by name.
 
-Run `./check-shaders.sh` to check the three mesh programs without a window. It verifies the named uniforms and writes the generated stages to `build/{foliage,road,driver}.{vert,frag}`. When installed, `glslangValidator` also compiles and links each pair. The game generates its own sources in memory and needs none of these files.
+Run `./check-shaders.sh` to check the three mesh programs without a window. It verifies the named uniforms and writes the generated stages to `build/{foliage,road,driver}.{vert,frag}`. When installed, `glslangValidator` also compiles and links each pair. OpenGL generates its own sources in memory and needs none of these files.
+
+### Vulkan shaders
+
+The build runs `./generate-spirv.sh` with Ae3D's `quotegen` and glslang. On Debian install `glslang-tools`. The script checks the binaries with `spirv-val` when available. It generates the ignored `src/rallyspirv/module.ae` and the native build links it into the executable. Rerun the generator before compiling `src/main.ae` directly after changing a shared shader helper, the windscreen, the hooks or the engine's lit shaders.
+
+One `LitHooks` object serves the whole stage. The vertex hook decodes the mesh type from a U offset applied before upload. The leaf cards keep their original UVs for depth cutouts. The driver and gloves keep the integer weights packed by the art converter. The surface hook reads the mesh type from the interpolated data and uses the engine's normal and albedo. Wet asphalt, helmet and sleeve calculations share Aether functions with OpenGL. Vulkan uses the material's green channel for wetness, while OpenGL takes a second sample at a different scale.
+
+The Vulkan windscreen binds the scene's HDR colour before tone mapping. The two backends use opposite vertical texture coordinates, handled by `screen_y_sign()` in the same quote.
 
 The Aether scene, vector HUD and synthesizer use trailing blocks. Road sections use the mesh API directly, one batch per material per 96 m. Each section has its own bounds for frustum culling. Mature firs supply the collision trunks. Young firs, ferns and shrubs are decoration.
 
@@ -57,9 +66,9 @@ The engine caches parsed meshes under `build/cache/meshes` beside the game. Set 
 
 Press U to hide or restore the timing panel. Start with `RALLY_HUD=0` for clean screenshots. H still shows help and the instruments stay active.
 
-OpenGL uses dedicated GLSL programs for the road, foliage and cockpit. `RALLY_SHADERS=0` selects the standard ae3d materials. Vulkan also uses those materials and the static driver pose. `RALLY_VIEW=1` selects the camera closest to the repository cover. Q cycles the quality presets. Ultra and Maximum enable shadows. The forest cards themselves do not cast shadows. The rain volume is concentrated near the camera to reduce particle work.
+OpenGL uses dedicated GLSL programs for the road, foliage and cockpit. `RALLY_SHADERS=0` selects the standard ae3d materials. Set `AE3D_API=vulkan` to use the Vulkan hooks. `RALLY_VIEW=1` selects the camera closest to the repository cover. Q cycles the quality presets. Ultra and Maximum enable shadows. The forest cards themselves do not cast shadows. The rain volume is concentrated near the camera to reduce particle work.
 
-The OpenGL windscreen uses an Aether quoted screen pass with the projected pane basis. Set `RALLY_REFRACTION=0` for HUD drops, which are also used on Vulkan and with `RALLY_SHADERS=0`. The refraction pass currently samples the composite before FXAA. The mirrors use tinted glossy surfaces and the road uses an approximation of sky and canopy reflections.
+The OpenGL windscreen uses an Aether quoted screen pass with the projected pane basis. Set `RALLY_REFRACTION=0` for HUD drops on either backend. They are also used with `RALLY_SHADERS=0`. The refraction pass currently samples the composite before FXAA. The mirrors use tinted glossy surfaces and the road uses an approximation of sky and canopy reflections.
 
 See [GAPS.md](../GAPS.md) for dependency issues and [PROGRESS.md](PROGRESS.md) for remaining work.
 
