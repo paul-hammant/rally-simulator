@@ -428,7 +428,7 @@ main() {
     vk = core.text(os.getenv("AE3D_API")) == "vulkan" && core.env_int("RALLY_SHADERS",1) == 1
     if vk { r.hooks = rallyhooks.stage_hooks() }
     if simple_gl { r.grove = scenery.build(e,&r.track) }
-    forest.build(e,&r.track,simple_gl,r.roads,r.patches,r.hooks)
+    forest.build(e,&r.track,simple_gl,r.roads,r.patches,r.hooks,r.grove)
     r.posed = simple_gl || vk
     if r.posed && core.env_int("RALLY_REFRACTION",1) == 1 {
         // This ae3d GL revision leaves the composite on sampler 0 after FXAA.

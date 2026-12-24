@@ -4,7 +4,7 @@ import std.quote
 import ae3d.core
 import ae3d.gpu
 import ae3d.gpu (GpuShader, vertex, fragment)
-import ae3d.shaderlib (vec2, vec3, vec4, mat4, xyz, mul_m3, Texture, zero_mat4, mul, texture, rgb, discard, mix, mix_v3, max, length_v2, length_v3, exp, sin, smoothstep, pow, clamp, abs, normalize)
+import ae3d.shaderlib (vec2, vec3, vec4, mat4, xyz, mul_m3, Texture, zero_mat4, mul, texture, rgb, discard, mix, mix_v3, max, length_v2, length_v3, exp, sin, smoothstep, pow, clamp, abs, normalize, dot, atan2, floor, fract)
 extern exit(code: int)
 
 pair(vs: *GpuShader, ps: *GpuShader) -> Shader {
@@ -30,25 +30,6 @@ struct Canopy {
     shade: float
 }
 
-// Fog and shade vary slowly enough to evaluate per vertex.
-foliage() -> Shader {
-    viewProjection = zero_mat4()
-    viewPos = vec3(0.0,0.0,0.0)
-    textureSampler = Texture {image:null}
-    vs = vertex("canopy") quote | v: SurfaceVertex | {
-        d = length_v3(v.position-viewPos)
-        haze = 1.0-exp(-0.008*max(0.0,d-4.0)-0.000105*d*d)
-        sun = 0.78+0.19*sin(0.46*v.position.x+0.29*v.position.z)
-        return Canopy { position:mul(viewProjection,vec4(v.position,1.0)), tex:v.uv, mist:haze, shade:sun }
-    }
-    ps = fragment("leaves") quote | f: Canopy | {
-        leaf = texture(textureSampler,f.tex)
-        if leaf.w < 0.19 { discard() }
-        light = rgb(leaf)*f.shade*mix(0.32,0.94,f.tex.y)*vec3(0.85,1.0,0.94)
-        return vec4(mix_v3(light,vec3(0.31,0.365,0.39),f.mist),1.0)
-    }
-    return pair(vs,ps)
-}
 
 struct Asphalt {
     position: vec4
@@ -135,6 +116,36 @@ specimen() -> Shader {
         if sampleColour.w < 0.19 { discard() }
         light = rgb(sampleColour)*f.shade*vec3(0.87,0.97,1.0)
         return vec4(mix_v3(light,vec3(0.31,0.365,0.39),f.mist),1.0)
+    }
+    return pair(vs,ps)
+}
+
+// The atlas is four columns by two rows. Pick the angle in plant space
+// and face the quad toward the eye, keeping the root fixed in the world.
+impostor() -> Shader {
+    viewProjection = zero_mat4()
+    viewPos = vec3(0.0,0.0,0.0)
+    textureSampler = Texture {image:null}
+    vs = vertex("forest_atlas") quote | v: InstanceVertex | {
+        root = xyz(mul(v.instance_model,vec4(vec3(0.0,0.0,0.0),1.0)))
+        delta = viewPos-root
+        right = normalize(vec3(delta.z,0.0,-delta.x))
+        basisX = mul_m3(v.instance_model,vec3(1.0,0.0,0.0))
+        basisZ = mul_m3(v.instance_model,vec3(0.0,0.0,1.0))
+        angle = atan2(dot(delta,basisX),dot(delta,basisZ))
+        tile = floor(angle*1.27323954+0.5)
+        index = tile-8.0*floor(tile/8.0)
+        uv = vec2(fract(index*0.25)+0.25*v.uv.x,(1.0-floor(index*0.25)+v.uv.y)*0.5)
+        world = root+right*(v.position.x*length_v3(basisX))+mul_m3(v.instance_model,vec3(0.0,v.position.y,0.0))
+        d = length_v3(delta)
+        haze = 1.0-exp(-0.008*max(0.0,d-4.0)-0.000105*d*d)
+        sun = 0.78+0.19*sin(0.46*root.x+0.29*root.z)
+        return Canopy { position:mul(viewProjection,vec4(world,1.0)), tex:uv, mist:haze, shade:sun*mix(0.38,0.91,v.uv.y) }
+    }
+    ps = fragment("forest_distance") quote | f: Canopy | {
+        leaf = texture(textureSampler,f.tex)
+        if leaf.w < 0.19 { discard() }
+        return vec4(mix_v3(rgb(leaf)*f.shade*vec3(0.85,1.0,0.94),vec3(0.31,0.365,0.39),f.mist),1.0)
     }
     return pair(vs,ps)
 }

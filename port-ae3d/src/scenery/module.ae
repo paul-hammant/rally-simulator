@@ -18,7 +18,13 @@ const BOULDER = 1
 const STUMP = 2
 const LOG = 3
 const GRASS = 4
-const BATCHES = 5
+// Per species, the next two batches are its medium mesh and atlas.
+const PINE = 5
+const YOUNG = 8
+const BUSH = 11
+const FERN = 14
+const TRUNK = 17
+const BATCHES = 19
 
 struct Spot {
     root: Vec3
@@ -60,6 +66,30 @@ add(g: *Grove, root: Vec3, kind: int, size: float, angle: float) {
     list.add_raw(g.spots,s as ptr)
 }
 
+stand(g: *Grove, e: *Engine, kind: int, name: string, width: float, height: float, program: Shader, atlas: Shader) {
+    batch(g,e,kind,name,program)
+    batch(g,e,kind+1,"${name}_mid",program)
+    m = core.model_new()
+    n = core.vec3(0.0,0.0,1.0)
+    x = width*0.5
+    y = -0.015*height
+    core.mesh_push_vertex(m.mesh,core.vec3(-x,y,0.0),0.003,0.002,n)
+    core.mesh_push_vertex(m.mesh,core.vec3(x,y,0.0),0.997,0.002,n)
+    core.mesh_push_vertex(m.mesh,core.vec3(x,y+height,0.0),0.997,0.998,n)
+    core.mesh_push_vertex(m.mesh,core.vec3(-x,y+height,0.0),0.003,0.998,n)
+    core.mesh_push_triangle(m.mesh,0,1,2)
+    core.mesh_push_triangle(m.mesh,0,2,3)
+    core.model_set_texture(m,"art/${name}_atlas.png")
+    core.model_set_casts_shadow(m,false)
+    core.model_set_double_sided(m,true)
+    core.model_set_shader(m,atlas)
+    core.model_update_matrix(m)
+    core.model_recalculate_bounds(m)
+    core.model_enable_instancing(m,2048)
+    g.model[kind+2] = m as ptr
+    engine.add_model(e,m)
+}
+
 build(e: *Engine, t: *Track) -> *Grove {
     g = heap.new(Grove)
     g.spots = list.new()
@@ -70,6 +100,13 @@ build(e: *Engine, t: *Track) -> *Grove {
     batch(g,e,STUMP,"stump",program)
     batch(g,e,LOG,"log",program)
     batch(g,e,GRASS,"tuft",program)
+    atlas = surfaces.impostor()
+    stand(g,e,PINE,"pine",8.0,15.0,program,atlas)
+    stand(g,e,YOUNG,"young",5.4,6.3,program,atlas)
+    stand(g,e,BUSH,"bush",2.2,1.8,program,atlas)
+    stand(g,e,FERN,"bracken",1.2,0.52,program,atlas)
+    batch(g,e,TRUNK,"pine_wood",program)
+    batch(g,e,TRUNK+1,"young_wood",program)
     for i in 0..t.n {
         for k in 0..7 {
             side = 1.0
@@ -108,7 +145,9 @@ build(e: *Engine, t: *Track) -> *Grove {
 
 place(g: *Grove, kind: int, root: Vec3, scale: Vec3, angle: float) {
     i = g.used[kind]
-    if i >= 1024 { return }
+    capacity = 1024
+    if kind >= PINE && kind < TRUNK && (kind-PINE)%3 == 2 { capacity = 2048 }
+    if i >= capacity { return }
     core.model_set_instance_transform(g.model[kind] as *Model,i,root,scale,core.quat_rotate(angle,core.vec3(0.0,1.0,0.0)))
     g.used[kind] = i+1
 }
@@ -120,11 +159,35 @@ update(g: *Grove, center: Vec3, yaw: float, dt: float, level: int, studio: bool)
     cz = cos(yaw)
     near = 10.0+level as float*3.0
     far = 27.0+level as float*6.0
+    reach = 64.0+level as float*12.0
     for i in 0..list.size(g.spots) {
         s = list.get_raw(g.spots,i) as *Spot
         dx = s.root.x-center.x
         dz = s.root.z-center.z
         d2 = dx*dx+dz*dz
+        if s.kind >= PINE {
+            if s.kind != PINE && (s.bent > 0.0 || d2 < 49.0) {
+                radius = 1.15*s.size
+                if s.kind == YOUNG { radius = 2.7*s.size }
+                s.bent = brush.bend(s.bent,brush.pressure(dx,dz,sx,cz,radius),dt)
+            }
+            if studio || d2 > reach*reach { continue }
+            if s.kind != PINE && d2 > far*far*2.25 { continue }
+            close = 5.0+level as float
+            middle = 9.0+level as float*2.0
+            if s.kind == PINE { close = close+2.0 middle = middle+5.0 }
+            scale = core.vec3(s.size,s.size*(1.0-0.975*s.bent),s.size)
+            if d2 > middle*middle {
+                place(g,s.kind+2,s.root,scale,s.angle)
+            } else {
+                variant = s.kind
+                if d2 > close*close { variant = variant+1 }
+                place(g,variant,s.root,scale,s.angle)
+                if s.kind == PINE { place(g,TRUNK,s.root,scale,s.angle) }
+                if s.kind == YOUNG { place(g,TRUNK+1,s.root,scale,s.angle) }
+            }
+            continue
+        }
         if s.kind == GRASS && (s.bent > 0.0 || d2 < 25.0) {
             s.bent = brush.bend(s.bent,brush.pressure(dx,dz,sx,cz,0.22*s.size),dt)
         }

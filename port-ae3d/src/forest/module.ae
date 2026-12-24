@@ -5,6 +5,7 @@ import std.heap
 import ae3d.geometry
 import brush
 import surfaces
+import scenery
 import ae3d.lithooks
 import vkstage
 import rallyhooks
@@ -188,14 +189,12 @@ finish(e: *Engine, m: *Model, name: string, texture: string = "", foliage: bool 
     engine.object(e,name,m)
 }
 
-build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *LitHooks) {
+build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *LitHooks, grove: *Grove) {
     posts = core.model_new()
     bands = core.model_new()
     fence = core.model_new()
-    cards = Shader {}
     asphalt = Shader {}
     if simple_gl {
-        cards = surfaces.foliage()
         asphalt = surfaces.road()
     }
     seed = 341
@@ -204,11 +203,18 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *L
         road = core.model_new()
         gravel = core.model_new()
         earth = core.model_new()
-        trees = core.model_new()
-        shrubs = core.model_new()
-        saplings = core.model_new()
-        low = patch(patches,shrubs)
-        young = patch(patches,saplings)
+        trees = null as *Model
+        shrubs = null as *Model
+        saplings = null as *Model
+        low = null as *Patch
+        young = null as *Patch
+        if !simple_gl {
+            trees = core.model_new()
+            shrubs = core.model_new()
+            saplings = core.model_new()
+            low = patch(patches,shrubs)
+            young = patch(patches,saplings)
+        }
         stop = start+CHUNK
         if stop > t.n { stop = t.n }
         for i in start..stop {
@@ -226,7 +232,10 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *L
                     seed = seed*16807%65521
                     f = seed as float/65521.0
                     p = point(t,i,side*(3.62+f*3.0))
-                    soft_plant(low,p,6.28*f,0.39+f*0.65,0.52+f*1.57)
+                    if simple_gl {
+                        if j == 0 { scenery.add(grove,p,scenery.BUSH,0.45+f*0.75,6.28*f) }
+                        else { scenery.add(grove,p,scenery.FERN,0.85+f*0.85,6.28*f) }
+                    } else { soft_plant(low,p,6.28*f,0.39+f*0.65,0.52+f*1.57) }
                 }
                 // The lower canopy uses a separate sequence so changing
                 // its density never moves a collidable trunk.
@@ -235,7 +244,8 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *L
                     p = point(t,i,side*(5.85+f*5.2))
                     if fabs(stage.project(t,p.x,p.z,i).lat) > 5.0 {
                         h = 2.5+f*4.1
-                        soft_plant(young,p,f*6.28,0.40*h,h)
+                        if simple_gl { scenery.add(grove,p,scenery.YOUNG,h/6.0,f*6.28) }
+                        else { soft_plant(young,p,f*6.28,0.40*h,h) }
                     }
                 }
                 if i%2 == 0 {
@@ -246,7 +256,8 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *L
                         if fabs(stage.project(t,p.x,p.z,i).lat) > 5.0 {
                             h = 8.0+f*15.0
                             stage.tree(t,p.x,p.z,h*0.015)
-                            plant(trees,p,f*6.28,h*0.24,h)
+                            if simple_gl { scenery.add(grove,p,scenery.PINE,h/14.5,f*6.28) }
+                            else { plant(trees,p,f*6.28,h*0.24,h) }
                         }
                     }
                 }
@@ -259,9 +270,6 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *L
         core.material_set_normal_path(road.material,"art/asphalt_n.png")
         core.model_set_normal_strength(road,0.42)
         if simple_gl {
-            core.model_set_shader(trees,cards)
-            core.model_set_shader(saplings,cards)
-            core.model_set_shader(shrubs,cards)
             list.add_raw(roads,road as ptr)
             core.model_set_shader(road,asphalt)
         } else if hook != null {
@@ -273,9 +281,11 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *L
         finish(e,road,"Wet asphalt","asphalt")
         finish(e,gravel,"Shoulders","gravel")
         finish(e,earth,"Banks","forest")
-        finish(e,trees,"Fir","fir",true)
-        finish(e,saplings,"Young firs","sapling",true)
-        finish(e,shrubs,"Undergrowth","shrub",true)
+        if !simple_gl {
+            finish(e,trees,"Fir","fir",true)
+            finish(e,saplings,"Young firs","sapling",true)
+            finish(e,shrubs,"Undergrowth","shrub",true)
+        }
         start = stop
     }
     core.model_matte(posts,0.88,0.84,0.72)

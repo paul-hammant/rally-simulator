@@ -125,15 +125,17 @@ def cockpit(name, faces, fields, spacing):
             wrist_liner(out,len(keep)+1)
 
 
-def foliage(name, meshes, width, height):
+def foliage(name, meshes, width, height, angle=0):
     # Orthographic textured impostor. Rasterise in small batches, using a
     # depth buffer so overlapping needles retain their original silhouette.
-    h, w = 768, 384
+    h, w = (768, 384) if name else (384, 256)
     colour = np.zeros((h*w,4), np.uint8)
     depth = np.full(h*w, -np.inf)
     for part, faces, fields in meshes:
         texture = np.asarray(Image.open(SRC/(part['tex']+'.webp')).convert('RGBA'))
         points = fields['position'].copy()
+        c, s = np.cos(angle), np.sin(angle)
+        points[:,0], points[:,2] = points[:,0]*c-points[:,2]*s, points[:,2]*c+points[:,0]*s
         points[:,0] = w*(0.5+points[:,0]/width)
         points[:,1] = h*(0.985-points[:,1]/height)
         uv = fields['uv']
@@ -169,7 +171,10 @@ def foliage(name, meshes, width, height):
             colour[addr[visible]] = rgba[visible]
     image = colour.reshape(h,w,4)
     assert np.count_nonzero(image[:,:,3]) > 1000
-    Image.fromarray(image).save(OUT/(name+'.png'))
+    frame = Image.fromarray(image)
+    if name:
+        frame.save(OUT/(name+'.png'))
+    return frame
 
 
 def specimen(name, source, spacing=0):
@@ -201,6 +206,25 @@ def roadside(plants):
     specimen('tuft', plants['grass_medium_01_2'])
 
 
+def stands(plants):
+    for name, high, low, width, height in (
+            ('pine','fir_tree_01_2_0','fir_tree_01_2_1',8,15),
+            ('young','fir_sapling_medium_2_0','fir_sapling_medium_2_1',5.4,6.3),
+            ('bush','shrub_02_0','shrub_02_3',2.2,1.8),
+            ('bracken','fern_02_0','fern_02_2',1.2,.52)):
+        specimen(name, plants[high])
+        specimen(name+'_mid', plants[low])
+        parts = [plants[high]]
+        if high+'_t' in plants:
+            specimen(name+'_wood', plants[high+'_t'])
+            parts.insert(0, plants[high+'_t'])
+        atlas = Image.new('RGBA', (1024,768))
+        for i in range(8):
+            tile = foliage(None, parts, width, height, i*np.pi/4)
+            atlas.paste(tile, ((i%4)*256,(i//4)*384))
+        atlas.save(OUT/(name+'_atlas.png'))
+
+
 def mist():
     y,x = np.mgrid[-31:32,-31:32]/31
     pixels = np.full((63,63,4),255,np.uint8)
@@ -225,6 +249,7 @@ if __name__ == '__main__':
                 cockpit('posed', indices, fields, spacing[name])
     plants = {item[0]['name']: item for item in decode('plants')}
     roadside(plants)
+    stands(plants)
     foliage('fir', [plants['fir_tree_01_0_1_t'],plants['fir_tree_01_0_1']], 8,20)
     foliage('shrub', [plants['shrub_02_0'], plants['fern_02_0']], 1.65,1.78)
     foliage('sapling', [plants['fir_sapling_medium_2_0_t'],
