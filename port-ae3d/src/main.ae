@@ -11,6 +11,7 @@ import mount
 import detail
 import bench
 import cockpit
+import cabinshader
 import instruments
 import glass
 import wiper
@@ -642,10 +643,11 @@ main() {
     }
     if scenedsl.errors(race) > 0 { println(scenedsl.error(race)) exit(1) }
     if simple_gl {
-        cockpit.shade(r.cabin[0] as *Model,3)
-        for i in 1..5 { cockpit.shade(r.cabin[i] as *Model,0) }
-        for i in 0..2 { cockpit.shade(r.glove[i] as *Model,1) }
-        cockpit.shade(r.driver,2)
+        lighting = cabinshader.lighting()
+        cockpit.shade(lighting,r.cabin[0] as *Model,3)
+        for i in 1..5 { cockpit.shade(lighting,r.cabin[i] as *Model,0) }
+        for i in 0..2 { cockpit.shade(lighting,r.glove[i] as *Model,1) }
+        cockpit.shade(lighting,r.driver,2)
     }
     studio.collect(&r.rig,scenedsl.models(race))
     objects = scenedsl.place(e,race)

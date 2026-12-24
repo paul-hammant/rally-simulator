@@ -1,0 +1,139 @@
+// The integer portion of the original UVs carries the skin weights baked
+// by tools/art.py. Only the fractional part addresses the driver's atlas.
+import std.quote
+import ae3d.core
+import ae3d.gpu (vertex, fragment)
+import surfaces
+import ae3d.shaderlib (vec2, vec3, vec4, Texture, zero_mat4, mul, mul_m3, xyz, texture, rgb, discard, mix_v3, splat3, normalize, dot, cross, reflect, pow, max, min, abs, clamp, smoothstep, sin, cos, floor, floor_v2, floor_v3, fract, fract_v2)
+
+struct CabinVertex {
+    position: vec3
+    uv: vec2
+    normal: vec3
+}
+
+struct CabinLight {
+    position: vec4
+    headWeight: float
+    localPos: vec3
+    tex: vec2
+    light: vec3
+    shine: float
+}
+
+// Shortest rotation from a rest bone to its posed direction.
+@quotable
+alignBone(v: vec3, rest: vec3, posed: vec3) -> vec3 {
+    a = normalize(rest)
+    b = normalize(posed)
+    axis = cross(a,b)
+    turn = cross(axis,v)
+    return v+turn+cross(axis,turn)*(1.0/max(0.001,1.0+dot(a,b)))
+}
+
+@quotable
+helmet(p: vec3, pose: vec3, shift: vec3) -> vec3 {
+    neck = vec3(-0.385,1.10,0.22)
+    d = p-neck
+    x = cos(pose.z)*d.x-sin(pose.z)*d.y
+    y = sin(pose.z)*d.x+cos(pose.z)*d.y
+    z = sin(pose.x)*y+cos(pose.x)*d.z
+    return neck+shift+vec3(cos(pose.y)*x+sin(pose.y)*z,
+                           cos(pose.x)*y-sin(pose.x)*d.z,
+                           cos(pose.y)*z-sin(pose.y)*x)
+}
+
+@quotable
+sleeve(p: vec3, code: vec2, leftElbow: vec3, rightElbow: vec3, leftWrist: vec3, rightWrist: vec3) -> vec3 {
+    arm = code.x
+    shoulder = vec3(-0.59,0.945,0.225)
+    e = vec3(-0.62070,0.84007,-0.003)
+    w = vec3(-0.55353,0.93929,-0.27804)
+    elbow = leftElbow
+    wrist = leftWrist
+    if code.x >= 256.0 {
+        arm = arm-256.0
+        shoulder = vec3(-0.18,0.945,0.225)
+        e = vec3(-0.14427,0.83229,0.00149)
+        w = vec3(-0.20923,0.92941,-0.27482)
+        elbow = rightElbow
+        wrist = rightWrist
+    }
+    if arm == 0.0 { return p }
+    arm = arm/255.0
+    fore = min(arm,code.y/255.0)
+    upper = shoulder+alignBone(p-shoulder,e-shoulder,elbow-shoulder)
+    // Anchor the cuff at the wrist even at full lock.
+    lower = wrist+alignBone(p-w,w-e,wrist-elbow)
+    return p*(1.0-arm)+upper*(arm-fore)+lower*fore
+}
+
+lighting() -> Shader {
+    viewProjection = zero_mat4()
+    model = zero_mat4()
+    viewPos = splat3(0.0)
+    headPose = splat3(0.0)
+    headShift = splat3(0.0)
+    elbowL = splat3(0.0)
+    elbowR = splat3(0.0)
+    wristL = splat3(0.0)
+    wristR = splat3(0.0)
+    cuff = splat3(0.0)
+    kind = 0
+    hideHead = 0
+    textureSampler = Texture {image:null}
+    diffuseColor = splat3(0.0)
+
+    vs = vertex("driver_pose") quote | v: CabinVertex | {
+        p = v.position
+        mask = 0.0
+        coords = v.uv
+        localNormal = v.normal
+        if kind == 1 {
+            joint = vec3(0.01175,-0.02355779,0.07883917)
+            axis = vec3(0.0,-0.258819,0.965926)
+            weight = floor(v.uv.x)/255.0
+            p = mix_v3(p,joint+alignBone(p-joint,axis,cuff),weight)
+            localNormal = mix_v3(v.normal,alignBone(v.normal,axis,cuff),weight)
+            coords = vec2(fract(v.uv.x),v.uv.y)
+        }
+        if kind == 2 {
+            code = floor_v2(v.uv)
+            if code.x >= 512.0 {
+                if hideHead != 0 { mask = code.y/255.0 }
+                p = mix_v3(p,helmet(p,headPose,headShift),code.y/255.0)
+            } else {
+                p = sleeve(p,code,elbowL,elbowR,wristL,wristR)
+            }
+            coords = fract_v2(v.uv)
+        }
+        world = mul(model,vec4(p,1.0))
+        n = normalize(mul_m3(model,localNormal))
+        eye = normalize(viewPos-xyz(world))
+        sky = clamp(0.48+0.42*n.y-0.12*n.z,0.0,1.0)
+        lit = vec3(0.87,0.94,1.0)*(0.13+0.79*sky)
+        rim = 0.022*pow(1.0-abs(dot(n,eye)),3.0)*sky+0.035*pow(max(0.0,reflect(eye*(-1.0),n).y),8.0)
+        return CabinLight { position:mul(viewProjection,world), headWeight:mask,
+                            localPos:v.position, tex:coords, light:lit, shine:rim }
+    }
+    ps = fragment("cabin_light") quote | f: CabinLight | {
+        if f.headWeight > 0.4 { discard() }
+        albedo = diffuseColor
+        if kind == 1 || kind == 2 { albedo = rgb(texture(textureSampler,f.tex)) }
+        if kind == 3 {
+            // Flocked dashboard with a recessed seam across its upper lip.
+            cell = floor_v3(f.localPos*670.0)
+            grain = fract(52.982*fract(dot(cell,vec3(0.06711,0.00584,0.02137))))
+            seam = abs(f.localPos.z+0.565)
+            albedo = albedo*(0.82+0.32*grain)*(0.6+0.4*smoothstep(0.0006,0.003,seam))
+            return vec4(albedo*f.light+splat3(0.28*f.shine),1.0)
+        }
+        if kind == 1 {
+            if f.tex.y > 1.5 { return vec4(vec3(0.047,0.051,0.057)*f.light+splat3(0.22*f.shine),1.0) }
+            luma = dot(albedo,vec3(0.3,0.6,0.1))
+            return vec4(mix_v3(splat3(luma),albedo,0.6)*f.light*0.52+splat3(0.4*f.shine),1.0)
+        }
+        return vec4(albedo*f.light+splat3(f.shine),1.0)
+    }
+    return surfaces.pair(vs,ps)
+}
