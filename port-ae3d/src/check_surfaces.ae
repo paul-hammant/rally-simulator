@@ -27,6 +27,9 @@ save(name: string, shader: Shader) {
 main() {
     save("verge",surfaces.specimen())
     save("atlas",surfaces.impostor())
+    wake = surfaces.mist()
+    save("wake",wake)
+    binding(wake.fragment_source,"float materialAlpha")
     road = surfaces.road()
     save("road",road)
     binding(road.fragment_source,"vec3 vehicle")

@@ -102,7 +102,9 @@ The windscreen uses an Aether `fragment("rally_rain") quote` block. Its texture 
 
 The mesh programs pair a typed `vertex(...) quote` with a `fragment(...) quote`. A struct carries the interpolated values between them. See `specimen()` for the smallest example and `@quotable` in the cabin shader for reusable bone rotations. At startup `surfaces.pair` checks the varyings with `gpu.link`, emits OpenGL 4.1 sources once per pair and frees the quote trees. Models share the generated sources. Ae3D supplies the matrices and textures, and the game updates pose and car uniforms by name.
 
-Run `./check-shaders.sh` to check the four mesh programs and the windscreen without a window. It verifies the named uniforms and writes the generated stages to `build/{verge,atlas,road,driver}.{vert,frag}` and `build/windscreen.frag`. When installed, `glslangValidator` also compiles and links each pair. OpenGL generates its own sources in memory and needs none of these files.
+Run `./check-shaders.sh` to check the five mesh programs and the windscreen without a window. It verifies the named uniforms and writes the generated stages to `build/{verge,atlas,road,driver,wake}.{vert,frag}` and `build/windscreen.frag`. When installed, `glslangValidator` also compiles and links each pair. OpenGL generates its own sources in memory and needs none of these files.
+
+The OpenGL chase camera uses a quoted billboard shader for the two tyre plumes. The vertex stage reads the centre from the first column of the Ae3D point-instance attribute and faces the quad towards the eye. The fragment stage applies the mist alpha mask and speed-dependent opacity. Set `RALLY_MIST=0` to compare the original lit material with the same particle simulation.
 
 The offline converter reads the original scans, including boulders, stumps, fallen trunks and grass clumps. Plant distance selects a detailed mesh, a lighter mesh, or a camera-facing quad with eight baked angles. The quality preset sets the switch distances. Grass, ferns, shrubs and saplings compress under the car. New decorative props have their own random sequence and do not enter the collision grid.
 

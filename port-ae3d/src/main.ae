@@ -6,6 +6,7 @@ import drive
 import forest
 import scenery
 import spray
+import surfaces
 import studio
 import controller
 import mount
@@ -764,6 +765,7 @@ main() {
     studio.collect(&r.rig,scenedsl.models(race))
     objects = scenedsl.place(e,race)
     spray.attach(e,&r.wake)
+    if simple_gl && core.env_int("RALLY_MIST",1) == 1 { core.model_set_shader(r.wake.droplets,surfaces.mist()) }
     w = weather.new(e)
     weather.set(w,weather.RAIN,0.78)
     // Keep the wet sky and surfaces while limiting the streaks and

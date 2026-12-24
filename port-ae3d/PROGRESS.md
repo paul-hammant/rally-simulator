@@ -137,3 +137,7 @@ Aether 0.1025.0, Ae3D `42be86e1`, aephysics `a60db27`, virgl on Mesa Intel ADL G
 The [exterior preview](shots/exterior-preview.png) shows the shared texture used in the cabin and on the road. The fixed-frame test measured a mean absolute channel change of 9.02 on the dashboard and 7.95 on the asphalt on llvmpipe. Toggling the asphalt layer alone left the dashboard unchanged. The port keeps the full 240 Hz simulation, with 18,705 reference samples within tolerance.
 
 After camera culling and the exterior lighting and road changes, the optimized 600-frame High drive averaged 33.6 FPS in the cockpit (30–35 after startup) and 27.6 in chase (26–30). Turning off either the secondary view or screen-space reflection alone still left chase below 30 FPS on average.
+
+A paired High test compared the original material and [quoted tyre mist](shots/chase-mist.png) in the same optimized executable. In separate 420-frame chase runs the averages after startup were 31.5 and 37.0 FPS respectively. The lighter shader retains the same 240 spray particles and their ballistic motion. The benchmark uses elapsed time for driving, so faster runs cover less road in a fixed frame count.
+
+Final check with `RALLY_QUALITY=2 AE3D_FRAMES=600 ./profile.sh` on virgl. The cockpit averaged 34.9 FPS (30–38) and chase 37.5 (37–39) after the first interval in each view. Startup measured 26 and 28 FPS respectively. Physics stayed at 239–241 ticks/s. These are one-second samples in short runs on this host, not minimum instantaneous frame rates or whole-lap guarantees.

@@ -4,7 +4,7 @@ import std.quote
 import ae3d.core
 import ae3d.gpu
 import ae3d.gpu (GpuShader, vertex, fragment)
-import ae3d.shaderlib (vec2, vec3, vec4, mat4, xyz, mul_m3, Texture, zero_mat4, mul, texture, rgb, discard, mix, mix_v3, max, length_v2, length_v3, exp, sin, smoothstep, pow, clamp, abs, normalize, dot, reflect, atan2, floor, fract)
+import ae3d.shaderlib (vec2, vec3, vec4, mat4, m4_col, xyz, mul_m3, Texture, zero_mat4, mul, texture, rgb, discard, mix, mix_v3, max, length_v2, length_v3, exp, sin, smoothstep, pow, clamp, abs, normalize, dot, reflect, atan2, floor, fract)
 extern exit(code: int)
 
 pair(vs: *GpuShader, ps: *GpuShader) -> Shader {
@@ -168,6 +168,32 @@ impostor() -> Shader {
         leaf = texture(textureSampler,f.tex)
         if leaf.w < 0.19 { discard() }
         return vec4(mix_v3(rgb(leaf)*f.shade*vec3(0.85,1.0,0.94),vec3(0.31,0.365,0.39),f.mist),1.0)
+    }
+    return pair(vs,ps)
+}
+
+// A point instance packs its centre in attribute 3 (the first column of
+// instance_model). Tyre mist needs a soft alpha mask and no PBR lighting.
+struct MistPixel {
+    position: vec4
+    tex: vec2
+}
+
+mist() -> Shader {
+    viewProjection = zero_mat4()
+    viewPos = vec3(0.0,0.0,0.0)
+    textureSampler = Texture {image:null}
+    materialAlpha = 0.0
+    vs = vertex("wake") quote | v: InstanceVertex | {
+        center = xyz(m4_col(v.instance_model,0))
+        d = viewPos-center
+        right = normalize(vec3(d.z,0.0,-d.x))
+        world = center+right*(v.position.x*0.32)+vec3(0.0,v.position.y*0.21,0.0)
+        return MistPixel { position:mul(viewProjection,vec4(world,1.0)), tex:v.uv }
+    }
+    ps = fragment("wake_mist") quote | f: MistPixel | {
+        alpha = texture(textureSampler,f.tex).w*materialAlpha
+        return vec4(vec3(0.48,0.56,0.62),alpha)
     }
     return pair(vs,ps)
 }
