@@ -32,7 +32,7 @@ begin(b: *Trial, now: float) -> bool {
         println("bench ${variant_name(b.variant)}: ${ms} ms/frame, ${1000.0/ms} FPS, ${b.glass_ms/SAMPLE as float} ms glass CPU/frame")
         b.frame = 0
         b.runs = b.runs+1
-        b.variant = b.runs%4
+        if b.runs < PASSES { b.variant = b.runs%4 }
     }
     if b.frame == WARMUP {
         b.started = now
