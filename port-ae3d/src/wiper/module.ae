@@ -1,6 +1,15 @@
 extern cos(x: float) -> float
 extern floor(x: float) -> float
 
+const X = 0.10
+const Y = -0.030
+const INNER = 0.09
+const OUTER = 0.66
+
+touches(radius_squared: float) -> bool {
+    return radius_squared >= INNER*INNER && radius_squared <= OUTER*OUTER
+}
+
 const HALF_PERIOD = 1.15
 const PI = 3.141592653589793
 

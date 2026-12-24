@@ -9,6 +9,7 @@ import bench
 import cockpit
 import instruments
 import glass
+import wiper
 import refraction
 import ae3d.gpu
 import std.list
@@ -41,6 +42,7 @@ struct Rally {
     refracting: bool
     simple_gl: bool
     display: Display
+    blade: *Model
     steering: *Model
     wheel: ptr[4]
     lamps: ptr[6]
@@ -180,6 +182,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     for i in 0..6 {
         core.model_set_emissive(r.lamps[i] as *Model,1.0,0.014,0.003,brightness)
     }
+    core.model_set_rotation(r.blade,core.quat_rotate(wiper.angle(r.time),core.vec3(0.0,0.0,1.0)))
     wheel_angle = stage.clamp(car.steer*4.2,-1.75,1.75)
     core.model_set_rotation(r.steering,core.quat_rotate(wheel_angle,core.vec3(0.0,0.0,1.0)))
     if r.simple_gl { core.model_set_uniform_float(r.driver,"steerAngle",wheel_angle) }
@@ -261,7 +264,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     if inside {
         if r.trial.variant != bench.NO_GLASS {
             before = platform.time()
-            glass.draw(ui,r.view,r.time,cam,center,pose,r.lens)
+            glass.draw(ui,r.time,cam,center,pose,r.lens)
             if r.benchmark { bench.glass(&r.trial,before) }
         }
         instruments.update(&r.display,e,car)
@@ -406,6 +409,35 @@ main() {
             r.driver = driver.model as *Model
             core.model_set_casts_shadow(driver.model as *Model,false)
             cube(1.0) { position(0.0,0.73,-0.65) scale3(1.4,0.23,0.46) matte(0.028,0.029,0.031) }
+            // Glass-local X runs across the car, Y up the raked pane.
+            // Negative Z is outside. The fixed spindle sits in the scuttle.
+            group("Windscreen frame") {
+                position(0.0,0.905,-0.93)
+                rotate(50.19443,0.0,0.0)
+                cube(1.0) { position(0.0,-0.026,0.004) scale3(1.38,0.062,0.027) matte(0.017,0.020,0.024) }
+                group("Wiper mount") {
+                    position(wiper.X,wiper.Y,0.0)
+                    sphere(1.0,16,10) { position(0.0,0.0,-0.016) scale3(0.022,0.022,0.015) matte(0.013,0.015,0.017) }
+                    arm = group("Wiper linkage") {
+                        cube(1.0) { position(0.065,0.008,-0.027) rotate(0.0,6.14,7.02) scale3(0.132,0.017,0.012) matte(0.014,0.016,0.019) }
+                        cube(1.0) { position(0.2525,0.0095,-0.034) rotate(0.0,0.0,-3.04) scale3(0.247,0.0104,0.010) glossy(0.036,0.041,0.046) }
+                        sphere(0.010,12,8) { position(0.13,0.016,-0.034) matte(0.025,0.027,0.030) }
+                        group("Blade carrier") {
+                            position(0.375,0.0,0.0)
+                            cube(1.0) { position(0.0,0.0,-0.005) scale3(0.570,0.006,0.010) matte(0.008,0.009,0.010) }
+                            cube(1.0) { position(0.0,0.0,-0.012) scale3(0.510,0.0036,0.005) glossy(0.14,0.16,0.18) }
+                            cube(1.0) { position(0.0,0.002,-0.024) scale3(0.029,0.015,0.026) matte(0.012,0.014,0.016) }
+                            for j in 0..2 {
+                                side = (j*2-1) as float
+                                cube(1.0) { position(side*0.095,0.0015,-0.023) rotate(0.0,-side*6.01,-side*0.90) scale3(0.191,0.0072,0.0072) matte(0.024,0.027,0.030) }
+                                cube(1.0) { position(side*0.28,0.0,-0.007) scale3(0.012,0.009,0.014) matte(0.016,0.018,0.020) }
+                                cube(1.0) { position(side*0.19,0.0,-0.012) scale3(0.016,0.011,0.010) matte(0.015,0.016,0.019) }
+                            }
+                        }
+                    }
+                    r.blade = arm.model as *Model
+                }
+            }
             group("Steering column") {
                 position(-0.385,0.865,-0.335)
                 rotate(-20.63,0.0,0.0)

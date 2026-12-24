@@ -5,7 +5,7 @@ import ae3d.gpu
 import ae3d.gpu (GpuShader, fragment)
 import ae3d.shaderlib (vec2, vec3, vec4, Texture, texture, sin, cos, abs, floor, fract, smoothstep, atan2)
 
-rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, sill: float) -> *GpuShader {
+rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivotY: float) -> *GpuShader {
     return fragment("rally_rain") quote | uv: vec2 | {
         clearPixel = texture(screen,uv)
         nx = uv.x*2.0-1.0
@@ -20,7 +20,7 @@ rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, sill
         if abs(det)<0.00001 { return clearPixel }
         x = (ex*d-ey*b)/det
         y = (ey*a-ex*c)/det
-        if y<sill || y>0.76 || abs(x)>0.60-0.21*y { return clearPixel }
+        if y<0.0 || y>0.76 || abs(x)>0.60-0.21*y { return clearPixel }
         gx = x*36.0
         gy = y*36.0
         cell = floor(gx)+floor(gy)*73.0
@@ -32,8 +32,9 @@ rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, sill
         r2 = (u*u+v*v*0.78)/(radius*radius)
         if r2>1.0 { return clearPixel }
         dx = x-u/36.0-0.10
-        dy = (y-v/36.0-sill)*0.66/0.47
-        if dx*dx+dy*dy<0.4356 {
+        dy = y-v/36.0-pivotY
+        radius2 = dx*dx+dy*dy
+        if radius2>=0.0081 && radius2<=0.4356 {
             angle = atan2(dy,dx)
             first = 1.475-1.265*cos((seconds-age)*2.73182)-angle
             last = 1.475-1.265*cos(seconds*2.73182)-angle
