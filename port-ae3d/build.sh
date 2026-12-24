@@ -1,15 +1,19 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-mkdir -p build/aephysics build/resources/fonts
-# bc7ce26 defines articulation_dof_count twice. Keep the free-joint-aware
-# definition in a build-local copy. Never modify the engine checkout.
-physics=../../ae3d/deps/aephysics
-cp -R "$physics/aephysics" "$physics/aether.toml" build/aephysics/
-file=build/aephysics/aephysics/articulation/module.ae
-if [ "$(grep -c '^articulation_dof_count(' "$file")" = 2 ]; then
-    awk '/^articulation_dof_count\(/ { skip = (++count == 1) } !skip; /^}/ { skip = 0 }' "$file" > "$file.tmp"
-    mv "$file.tmp" "$file"
+mkdir -p build/resources/fonts
+# Respect Ae3D's gitlink without switching the developer's submodule checkout.
+engine=../../ae3d
+physics=$engine/deps/aephysics
+pin=$(git -C "$engine" rev-parse HEAD:deps/aephysics)
+if [ "$(git -C "$physics" rev-parse HEAD)" = "$pin" ]; then
+    ln -sfn "../$physics" build/physics
+else
+    echo "Using Ae3D's pinned aephysics $pin from the local Git object store"
+    git -C "$physics" archive "$pin" aephysics aether.toml > build/physics.tar
+    mkdir -p "build/physics-$pin"
+    tar -xf build/physics.tar -C "build/physics-$pin"
+    ln -sfn "physics-$pin" build/physics
 fi
 cp ../../ae3d/resources/fonts/PT_Sans* build/resources/fonts/
 mkdir -p build/effects

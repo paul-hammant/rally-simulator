@@ -8,7 +8,7 @@ description = "Rally on ae3d"
 
 [patch]
 "github.com/aether-lang-dev/ae3d" = "../../ae3d"
-"github.com/aether-lang-dev/aephysics" = "build/aephysics"
+"github.com/aether-lang-dev/aephysics" = "build/physics"
 
 [build]
 cflags = "-ffp-contract=off"

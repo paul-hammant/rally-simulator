@@ -61,6 +61,8 @@ For the rest of this guide, run `cd port-ae3d` from the repository root. All com
 
 Build with `./build.sh`, then run `./build/rally`. For development, `./build.sh --quick` compiles the game without optimization. A sibling ae3d checkout with aephysics initialized is required at build time. See the [root README](README.md) for prerequisites and controls.
 
+The build uses the aephysics revision pinned by the sibling Ae3D commit. When the submodule is at that revision, `build/physics` links to it directly. When the submodule is on a different commit, the build extracts the pinned sources from the local Git object store. This keeps local development checkouts intact and avoids rewriting physics source. A shallow submodule must contain the pinned commit.
+
 The Linux x86-64 executable locates its resources relative to `/proc/self/exe`. Copy the following together when moving a build.
 
 - `build/rally` contains application code, the vehicle model and ae3d.
