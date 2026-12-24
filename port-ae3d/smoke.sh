@@ -9,3 +9,4 @@ for view in 1 2 3 4 5; do
     test -s "$shot"
     mv "$shot" "build/view-$view.png"
 done
+python3 tools/check_views.py
