@@ -1,0 +1,52 @@
+// Estimate the four exterior light samples from the stage itself. The
+// forest grid stores each tree radius as 0.015 of its height. The upper
+// windscreen sees crowns, while the lower pane sees road and trunks.
+import stage
+extern sin(x: float) -> float
+extern cos(x: float) -> float
+extern exp(x: float) -> float
+
+struct Windows {
+    upper: float
+    lower: float
+    left: float
+    right: float
+}
+
+sample(t: *Track, x: float, z: float, yaw: float) -> Windows {
+    fx = -sin(yaw)
+    fz = -cos(yaw)
+    cell = stage.cell(x,z)
+    upper = 0.0
+    lower = 0.0
+    left = 0.0
+    right = 0.0
+    // Smooth support over 18 m. Skip buckets beyond the edges of the grid.
+    for k in 0..25 {
+        col = cell%100+k%5-2
+        row = cell/100+k/5-2
+        if col < 0 || col >= 100 || row < 0 || row >= 100 { continue }
+        id = t.first[row*100+col]
+        while id != 0 {
+            dx = t.tree_x[id]-x
+            dz = t.tree_z[id]-z
+            d2 = dx*dx+dz*dz
+            radius = t.radius[id]
+            id = t.next[id]
+            if d2 >= 324.0 { continue }
+            ahead = dx*fx+dz*fz
+            side = dz*fx-dx*fz
+            shade = radius*(1.0-d2/324.0)/(1.0+d2*0.018)
+            if ahead > 0.0 {
+                cone = ahead*ahead/(1.0+d2)
+                upper = upper+shade*cone*radius*5.0
+                lower = lower+shade*cone*cone
+            }
+            lateral = shade*side*side/(1.0+d2)
+            if side < 0.0 { left = left+lateral }
+            else { right = right+lateral }
+        }
+    }
+    return Windows {upper:0.52+0.77*exp(-upper*0.48), lower:0.40+0.32*exp(-lower*0.58),
+                    left:0.26+0.81*exp(-left*0.42), right:0.26+0.81*exp(-right*0.42)}
+}

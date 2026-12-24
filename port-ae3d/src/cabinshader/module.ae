@@ -68,7 +68,20 @@ sleeve(p: vec3, code: vec2, leftElbow: vec3, rightElbow: vec3, leftWrist: vec3, 
     return p*(1.0-arm)+upper*(arm-fore)+lower*fore
 }
 
+// Approximate projected window area with a softened cosine and the
+// solid angle of a disc. The sill shades vertices below the dashboard.
+@quotable
+window_light(delta: vec3, n: vec3, area: float) -> float {
+    facing = max(0.0,dot(normalize(delta),n))
+    return (0.12+0.88*facing)*area/(area+dot(delta,delta))
+}
+
 lighting() -> Shader {
+    cabOrigin = splat3(0.0)
+    cabRight = splat3(0.0)
+    cabUp = splat3(0.0)
+    windscreen = splat3(0.0)
+    sideGlass = splat3(0.0)
     viewProjection = zero_mat4()
     model = zero_mat4()
     viewPos = splat3(0.0)
@@ -111,7 +124,19 @@ lighting() -> Shader {
         n = normalize(mul_m3(model,localNormal))
         eye = normalize(viewPos-xyz(world))
         sky = clamp(0.48+0.42*n.y-0.12*n.z,0.0,1.0)
-        lit = vec3(0.87,0.94,1.0)*(0.13+0.79*sky)
+        aft = cross(cabRight,cabUp)
+        off = xyz(world)-cabOrigin
+        at = vec3(dot(off,cabRight),dot(off,cabUp),dot(off,aft))
+        face = vec3(dot(n,cabRight),dot(n,cabUp),dot(n,aft))
+        high = window_light(vec3(0.0,1.32,-0.45)-at,face,0.56)
+        low = window_light(vec3(0.0,1.02,-0.80)-at,face,0.40)
+        left = window_light(vec3(-0.74,1.15,-0.10)-at,face,0.43)
+        right = window_light(vec3(0.74,1.15,-0.10)-at,face,0.43)
+        sill = 0.25+0.75*smoothstep(0.62,0.92,at.y)
+        front = high*windscreen.x+low*windscreen.y*sill
+        sides = (left*sideGlass.x+right*sideGlass.y)*sill
+        lit = vec3(0.87,0.94,1.0)*(0.11+0.36*sky)+vec3(0.87,0.95,1.0)*front*0.68+vec3(0.72,0.92,0.83)*sides
+        if windscreen.z>0.5 { lit = vec3(0.87,0.94,1.0)*(0.13+0.79*sky) }
         rim = 0.022*pow(1.0-abs(dot(n,eye)),3.0)*sky+0.035*pow(max(0.0,reflect(eye*(-1.0),n).y),8.0)
         return CabinLight { position:mul(viewProjection,world), headWeight:mask,
                             localPos:v.position, tex:coords, light:lit, shine:rim }

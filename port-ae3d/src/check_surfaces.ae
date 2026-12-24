@@ -34,6 +34,11 @@ main() {
     driver = cabinshader.lighting()
     save("driver",driver)
     vs = driver.vertex_source
+    binding(vs,"vec3 cabOrigin")
+    binding(vs,"vec3 cabRight")
+    binding(vs,"vec3 cabUp")
+    binding(vs,"vec3 windscreen")
+    binding(vs,"vec3 sideGlass")
     binding(vs,"mat4 model")
     binding(vs,"int kind")
     binding(vs,"int hideHead")

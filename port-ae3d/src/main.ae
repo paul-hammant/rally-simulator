@@ -12,6 +12,7 @@ import mount
 import detail
 import bench
 import cockpit
+import daylight
 import cabinshader
 import rallyhooks
 import vkstage
@@ -248,6 +249,16 @@ update(state: ptr, go: *GameObject, delta: float) {
     core.model_set_rotation(r.blade,core.quat_rotate(wiper.angle(r.time),core.vec3(0.0,0.0,1.0)))
     wheel_angle = stage.clamp(car.steer*4.2,-1.75,1.75)+r.motion.vibration
     core.model_set_rotation(r.steering,core.quat_rotate(wheel_angle,core.vec3(0.0,0.0,1.0)))
+    if r.grove != null && r.view != 3 {
+        w = daylight.sample(&r.track,car.x,car.z,car.yaw)
+        sideAxis = core.quat_apply(pose,right)
+        roofAxis = core.quat_apply(pose,up)
+        room = 0.0
+        if r.rig.active { room = 1.0 }
+        cockpit.illuminate(r.driver,w,center,sideAxis,roofAxis,room)
+        for i in 0..2 { cockpit.illuminate(r.glove[i] as *Model,w,center,sideAxis,roofAxis,room) }
+        for i in 0..5 { cockpit.illuminate(r.cabin[i] as *Model,w,center,sideAxis,roofAxis,room) }
+    }
     if r.posed {
         cockpit.sync_basis(r.driver,"bodyBasis")
         cockpit.joint_input(r.driver,"headPose",core.vec3(r.motion.nod,r.motion.look-0.06,r.motion.lean))

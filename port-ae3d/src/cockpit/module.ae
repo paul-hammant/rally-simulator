@@ -1,6 +1,7 @@
 // Cabin pose inputs for both renderers. The driver uses the original shoulder,
 // elbow and wrist rest positions and the skin weights baked by tools/art.py.
 import ae3d.core
+import daylight
 import ae3d.lithooks
 import ae3d.gpu
 
@@ -84,4 +85,12 @@ pose_hand(driver: *Model, glove: *Model, hand: int, steer: float) {
         joint_input(driver,"elbowL",elbow)
         joint_input(driver,"wristL",wrist)
     }
+}
+
+illuminate(m: *Model, w: Windows, center: Vec3, right: Vec3, up: Vec3, studio: float) {
+    core.model_set_uniform_vec3(m,"cabOrigin",center)
+    core.model_set_uniform_vec3(m,"cabRight",right)
+    core.model_set_uniform_vec3(m,"cabUp",up)
+    core.model_set_uniform_vec3(m,"windscreen",core.vec3(w.upper,w.lower,studio))
+    core.model_set_uniform_vec3(m,"sideGlass",core.vec3(w.left,w.right,0.0))
 }
