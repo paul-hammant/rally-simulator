@@ -5,7 +5,7 @@ import ae3d.gpu
 import ae3d.gpu (GpuShader, fragment)
 import ae3d.shaderlib (vec2, vec3, vec4, Texture, texture, sin, cos, abs, floor, fract, smoothstep, atan2, acos, min, sqrt, exp, rgb, screen_y_sign)
 
-rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivotY: float, dropsOnly: float, speed: float) -> *GpuShader {
+rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivotY: float, dropsOnly: float, speed: float, flow: float) -> *GpuShader {
     return fragment("rally_rain") quote | uv: vec2 | {
         clearPixel = texture(screen,uv)
         nx = uv.x*2.0-1.0
@@ -23,8 +23,6 @@ rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivo
         y = (ey*a-ex*c)/det
         if y<0.0 || y>0.79 || abs(x)>0.66-0.125*y { return clearPixel }
         if dropsOnly<0.5 && (y>0.76 || abs(x)>0.60-0.21*y) { return clearPixel }
-        // Invert the cosine sweep on both strokes. Each point on the
-        // pane has its own last crossing, even close to a reversal.
         // Short radial exposure inside the pane. Keep the drops sharp.
         if dropsOnly<0.5 && speed>8.0 {
             ray = (uv-vec2(0.5,0.5+0.04*vertical))*(0.009*smoothstep(8.0,42.0,speed))
@@ -37,7 +35,9 @@ rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivo
         wy = y-pivotY
         reach = sqrt(wx*wx+wy*wy)
         bearing = atan2(wy,wx)
-        if reach>0.09 && reach<0.66 && bearing>0.21 && bearing<2.74 {
+        // Invert both strokes to find the last crossing for this point.
+        swept = reach>0.09 && reach<0.66 && bearing>0.21 && bearing<2.74
+        if swept {
             crossing = acos((1.475-bearing)/1.265)/6.2831853
             phase = seconds/2.30
             elapsed = 2.30*min(fract(phase-crossing),fract(phase+crossing))
@@ -59,6 +59,48 @@ rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivo
             trail = abs(wetPixel.y-clearPixel.y)*0.65
             wetPixel = vec4(vec3(0.003,0.008,0.012)+vec3(0.30,0.95,0.92)*trail,1.0)
         }
+        // Outside the rubber's reach, water moves along rays starting
+        // below the scuttle. Integrating distance avoids jumps on braking.
+        if !swept {
+            ax = x-0.02
+            ay = y+0.42
+            radiusOut = sqrt(ax*ax+ay*ay)
+            angleOut = atan2(ax,ay)*0.80
+            wind = min(1.0,abs(speed)/25.0)
+            lane = angleOut/0.0085
+            seed = fract(sin(floor(lane)*13.19+17.0)*7391.0)
+            wave = sin(radiusOut*38.0+seed*40.0)
+            crossLane = fract(lane)-0.5+0.16*wave
+            lengthwise = fract(radiusOut*(2.2+3.0*seed)-flow*(1.2+2.0*seed)+seed*9.0)
+            tail = smoothstep(0.35,0.92,lengthwise)*(1.0-smoothstep(0.94,1.0,lengthwise))
+            run = tail*(1.0-smoothstep(0.02,0.18,abs(crossLane)))*wind*smoothstep(0.57,0.78,seed)
+            // Vary the drift rate between neighbouring lanes.
+            band = floor(angleOut/0.018)
+            drift = 0.175+0.175*fract(sin(band*19.7)*917.0)
+            along = (radiusOut-flow*drift)/0.029
+            id = band+floor(along)*73.0
+            jitter = fract(sin(id*13.19)*7391.0)
+            acrossDrop = fract(angleOut/0.018)-0.24-0.52*jitter
+            alongDrop = (fract(along)-0.5)*1.6/(1.0+wind*jitter*1.65)
+            width = 0.065+0.135*jitter*jitter
+            shape = (acrossDrop*acrossDrop+alongDrop*alongDrop)/(width*width)
+            if shape < 1.0 || run > 0.01 {
+                if dropsOnly>0.5 {
+                    alpha = run*0.82
+                    if shape < 1.0 { alpha = 0.40+0.60*smoothstep(0.2,1.0,shape) }
+                    return vec4(rgb(wetPixel)+vec3(0.30,0.95,0.92)*alpha,1.0)
+                }
+                offset = vec2(ay,-ax*vertical)*(crossLane*run*0.07)
+                shine = run*0.14
+                if shape < 1.0 {
+                    offset = vec2(ay*acrossDrop+ax*alongDrop,(ay*alongDrop-ax*acrossDrop)*vertical)*0.13
+                    shine = 0.46*smoothstep(0.35,0.90,alongDrop/width)-0.09*shape
+                }
+                refracted = rgb(texture(screen,uv-offset))
+                return vec4(refracted+vec3(0.84,0.94,1.0)*shine,1.0)
+            }
+        }
+        // The fine bead layer pins to the pane and regrows after a sweep.
         gx = x*36.0
         gy = y*36.0
         cell = floor(gx)+floor(gy)*73.0
@@ -92,5 +134,5 @@ rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivo
 
 create_lens() -> *GpuShader {
     zero = vec3(0.0,0.0,0.0)
-    return rain(Texture {image:null},zero,zero,zero,0.0,0.0,0.0,0.0)
+    return rain(Texture {image:null},zero,zero,zero,0.0,0.0,0.0,0.0,0.0)
 }

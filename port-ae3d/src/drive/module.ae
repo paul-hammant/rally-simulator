@@ -62,6 +62,7 @@ struct Vehicle {
     lat: float
     s: float
     distance: float
+    travel: float
     lap: float
     last_lap: float
 }
@@ -267,6 +268,7 @@ step(t: *Track, c: *Vehicle, u: Controls) {
     }
     c.s = p.s
     c.distance = c.distance+c.vx*DT
+    c.travel = c.travel+c.vx*DT
     for i in 0..4 {
         if i < 2 || !u.handbrake {
             c.rotation[i] = c.rotation[i]+c.vx*(1.0+c.spin*0.5)/RADIUS*DT

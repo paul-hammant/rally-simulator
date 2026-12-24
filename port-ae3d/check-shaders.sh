@@ -8,6 +8,7 @@ if command -v glslangValidator >/dev/null; then
     for shader in verge atlas road driver; do
         glslangValidator -l "build/$shader.vert" "build/$shader.frag"
     done
+    glslangValidator build/windscreen.frag
 else
     echo "Skipping external GLSL validation (glslangValidator unavailable)"
 fi

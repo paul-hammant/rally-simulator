@@ -41,6 +41,7 @@ main() {
     saved = camera.x
     mount.step(&camera,&test_car,0.0,0.06)
     check(camera.x == saved,"camera paused")
+    check(fabs(wiper.flow(10.0,250.0)-1.7)<0.00001,"elapsed time and distance drive bead flow")
     check(!wiper.touches(0.08*0.08),"spindle does not clear rain")
     check(wiper.touches(0.09*0.09) && wiper.touches(0.66*0.66),"blade contact limits")
     check(!wiper.touches(0.67*0.67),"outside blade tip")
@@ -88,8 +89,12 @@ main() {
         sample(f,c.last_lap)
     }
     check(laps == 2,"autopilot laps")
+    check(sim.car.travel > t.length*2.0,"wind travel survives both timing gates")
+    odometer = sim.car.travel
     check(drive.advance(&sim,&t,0.0,Controls {},true) == 0,"pause")
+    check(sim.car.travel == odometer,"wind travel pauses with physics")
     drive.reset(&sim,&t,0)
+    check(sim.car.travel == 0.0,"reset wind travel")
     ticks = 0
     for i in 0..144 { ticks = ticks+drive.advance(&sim,&t,1.0/144.0,Controls { throttle:1.0 },false) }
     check(ticks == 240 && sim.car.vx > 3.0,"fractional frame steps")

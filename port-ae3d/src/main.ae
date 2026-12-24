@@ -371,7 +371,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     if inside {
         if r.trial.variant != bench.NO_GLASS {
             before = platform.time()
-            glass.draw(ui,r.time,cam,center,pose,r.lens,r.view == 5,car.vx)
+            glass.draw(ui,r.time,cam,center,pose,r.lens,r.view == 5,car.vx,car.travel)
             if r.benchmark { bench.glass(&r.trial,before) }
         }
         instruments.update(&r.display,e,car)

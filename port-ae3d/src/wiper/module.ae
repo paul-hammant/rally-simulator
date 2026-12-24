@@ -26,3 +26,8 @@ cleared(a: float, now: float, blade: float, age: float) -> bool {
     turn = floor(now/HALF_PERIOD)*HALF_PERIOD
     return turn > born && (start-a)*(angle(turn)-a) <= 0.0
 }
+
+// Unlike lap distance, travel continues through the timing gate.
+flow(seconds: float, travel: float) -> float {
+    return seconds*0.02+travel*0.006
+}

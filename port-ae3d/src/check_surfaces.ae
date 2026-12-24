@@ -3,6 +3,8 @@
 import std.file
 import std.string
 import surfaces
+import ae3d.gpu
+import refraction
 import cabinshader
 import ae3d.core
 extern exit(code: int)
@@ -51,5 +53,12 @@ main() {
     binding(vs,"vec3 cuff")
     binding(driver.fragment_source,"int kind")
     binding(driver.fragment_source,"vec3 diffuseColor")
+    lens = refraction.create_lens()
+    source = gpu.emit_glsl(lens,gpu.GL)
+    binding(source,"float flow")
+    binding(source,"float speed")
+    binding(source,"sampler2D screen")
+    if file.write("build/windscreen.frag",source) != "" { exit(1) }
+    gpu.shader_free(lens)
     println("Quoted shader links and uniform bindings passed")
 }
