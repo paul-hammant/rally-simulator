@@ -39,11 +39,32 @@ quad(m: *Model, a: Vec3, b: Vec3, c: Vec3, d: Vec3, normal: Vec3,
     core.mesh_push_triangle(m.mesh,base,base+2,base+3)
 }
 
-strip(m: *Model, t: *Track, i: int, left: float, right: float, tile: float) {
+// Central differences share the same normal on either side of a strip
+// seam. Keep the lateral samples on the asphalt at the gravel boundary.
+road_normal(t: *Track, i: int, offset: float) -> Vec3 {
+    along = core.v3_sub(point(t,i+1,offset),point(t,i+t.n-1,offset))
+    l = stage.clamp(offset-0.45,-stage.HALF,stage.HALF)
+    r = stage.clamp(offset+0.45,-stage.HALF,stage.HALF)
+    across = core.v3_sub(point(t,i,r),point(t,i,l))
+    return core.v3_normalize(core.v3_cross(across,along))
+}
+
+strip(m: *Model, t: *Track, i: int, left: float, right: float, tile: float, smooth: bool = false) {
     a = point(t,i,left)
     b = point(t,i,right)
     c = point(t,i+1,right)
     d = point(t,i+1,left)
+    if smooth {
+        v = i as float/tile
+        top = (i+1) as float/tile
+        base = core.mesh_push_vertex(m.mesh,a,left/tile,v,road_normal(t,i,left))
+        core.mesh_push_vertex(m.mesh,b,right/tile,v,road_normal(t,i,right))
+        core.mesh_push_vertex(m.mesh,c,right/tile,top,road_normal(t,i+1,right))
+        core.mesh_push_vertex(m.mesh,d,left/tile,top,road_normal(t,i+1,left))
+        core.mesh_push_triangle(m.mesh,base,base+1,base+2)
+        core.mesh_push_triangle(m.mesh,base,base+2,base+3)
+        return
+    }
     n = core.v3_normalize(core.v3_cross(core.v3_sub(b,a),core.v3_sub(d,a)))
     quad(m,a,b,c,d,n,left/tile,i as float/tile,right/tile,(i+1) as float/tile)
 }
@@ -218,7 +239,7 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *L
         stop = start+CHUNK
         if stop > t.n { stop = t.n }
         for i in start..stop {
-            for j in 0..4 { strip(road,t,i,ROAD[j],ROAD[j+1],3.0) }
+            for j in 0..4 { strip(road,t,i,ROAD[j],ROAD[j+1],3.0,simple_gl) }
             for k in 0..2 {
                 side = (k*2-1) as float
                 if k == 0 { strip(gravel,t,i,-3.55,-stage.HALF,2.0) }

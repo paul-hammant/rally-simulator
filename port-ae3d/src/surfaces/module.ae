@@ -4,7 +4,7 @@ import std.quote
 import ae3d.core
 import ae3d.gpu
 import ae3d.gpu (GpuShader, vertex, fragment)
-import ae3d.shaderlib (vec2, vec3, vec4, mat4, xyz, mul_m3, Texture, zero_mat4, mul, texture, rgb, discard, mix, mix_v3, max, length_v2, length_v3, exp, sin, smoothstep, pow, clamp, abs, normalize, dot, atan2, floor, fract)
+import ae3d.shaderlib (vec2, vec3, vec4, mat4, xyz, mul_m3, Texture, zero_mat4, mul, texture, rgb, discard, mix, mix_v3, max, length_v2, length_v3, exp, sin, smoothstep, pow, clamp, abs, normalize, dot, reflect, atan2, floor, fract)
 extern exit(code: int)
 
 pair(vs: *GpuShader, ps: *GpuShader) -> Shader {
@@ -21,6 +21,7 @@ pair(vs: *GpuShader, ps: *GpuShader) -> Shader {
 struct SurfaceVertex {
     position: vec3
     uv: vec2
+    normal: vec3
 }
 
 struct Canopy {
@@ -35,6 +36,7 @@ struct Asphalt {
     position: vec4
     tex: vec2
     eye: vec3
+    pavement: vec3
 }
 
 // Shared film, reflected canopy, lamps and contact shadow. The OpenGL
@@ -74,9 +76,12 @@ road() -> Shader {
     vehicle = vec3(0.0,0.0,0.0)
     forward = vec3(0.0,0.0,1.0)
     textureSampler = Texture {image:null}
+    probeAxis = vec3(0.0,0.0,0.0)
+    hasEmissiveMap = 0
+    emissiveMap = Texture {image:null}
     normalMap = Texture {image:null}
     vs = vertex("asphalt") quote | v: SurfaceVertex | {
-        return Asphalt { position:mul(viewProjection,vec4(v.position,1.0)), tex:v.uv, eye:viewPos-v.position }
+        return Asphalt { position:mul(viewProjection,vec4(v.position,1.0)), tex:v.uv, eye:viewPos-v.position, pavement:v.normal }
     }
     ps = fragment("wet_road") quote | f: Asphalt | {
         stone = rgb(texture(textureSampler,f.tex))
@@ -85,6 +90,23 @@ road() -> Shader {
         sy = relief.y-0.5
         wet = texture(textureSampler,f.tex*0.21).y
         surface = wet_asphalt(f.tex,f.eye,stone,sx,sy,wet,viewPos,vehicle,forward)
+        if hasEmissiveMap != 0 {
+            // Project the reflected ray into the 2:1, 90-degree capture.
+            // The asphalt itself masks the reflection, even over a crest.
+            across = vec3(-probeAxis.z,0.0,probeAxis.x)
+            n = normalize(f.pavement+across*(sx*0.08)+probeAxis*(sy*0.08))
+            incident = normalize(f.eye)*(-1.0)
+            ray = reflect(incident,n)
+            depth = dot(ray,probeAxis)
+            u = dot(ray,across)*0.25/max(depth,0.05)
+            v = ray.y*0.50/max(depth,0.05)
+            edge = 1.0-smoothstep(0.38,0.49,max(abs(u),abs(v)))
+            fresnel = pow(1.0-clamp(-dot(incident,n),0.0,1.0),4.0)
+            film = smoothstep(0.06,0.17,wet)*(1.0-smoothstep(0.75,0.92,abs(f.tex.x)))
+            amount = edge*smoothstep(0.12,0.35,depth)*fresnel*film
+            color = rgb(texture(emissiveMap,vec2(0.5+u,0.5+v)))
+            surface = mix_v3(surface,color*color,amount*0.48)
+        }
         return vec4(mix_v3(surface,vec3(0.28,0.33,0.36),smoothstep(12.0,100.0,length_v3(f.eye))),1.0)
     }
     return pair(vs,ps)

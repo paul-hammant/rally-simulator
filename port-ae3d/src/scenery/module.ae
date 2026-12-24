@@ -152,10 +152,12 @@ place(g: *Grove, kind: int, root: Vec3, scale: Vec3, angle: float) {
     g.used[kind] = i+1
 }
 
-update(g: *Grove, center: Vec3, yaw: float, dt: float, level: int, studio: bool, cam: *Camera) {
+update(g: *Grove, center: Vec3, yaw: float, dt: float, level: int, studio: bool, cam: *Camera, capture: *Camera) {
     if g == null { return }
     for k in 0..BATCHES { g.used[k] = 0 }
     frustum = core.camera_frustum(cam)
+    wide = frustum
+    if capture != null { wide = core.camera_frustum(capture) }
     sx = sin(yaw)
     cz = cos(yaw)
     near = 10.0+level as float*3.0
@@ -183,7 +185,7 @@ update(g: *Grove, center: Vec3, yaw: float, dt: float, level: int, studio: bool,
             if s.kind == FERN { half = 0.26 radius = 0.9 }
             mid = s.root
             mid.y = mid.y+half*s.size*(1.0-0.975*s.bent)
-            if !core.frustum_intersects_sphere(&frustum,mid,radius*s.size) { continue }
+            if !core.frustum_intersects_sphere(&frustum,mid,radius*s.size) && (capture == null || !core.frustum_intersects_sphere(&wide,mid,radius*s.size)) { continue }
             close = 5.0+level as float
             middle = 9.0+level as float*2.0
             if s.kind == PINE { close = close+2.0 middle = middle+5.0 }
@@ -207,7 +209,7 @@ update(g: *Grove, center: Vec3, yaw: float, dt: float, level: int, studio: bool,
         bound = 1.6
         if s.kind == LOG { bound = 2.4 }
         if s.kind == GRASS { bound = 0.4 }
-        if !core.frustum_intersects_sphere(&frustum,s.root,bound*s.size) { continue }
+        if !core.frustum_intersects_sphere(&frustum,s.root,bound*s.size) && (capture == null || !core.frustum_intersects_sphere(&wide,s.root,bound*s.size)) { continue }
         h = s.size*(1.0-s.bent*0.95)
         place(g,s.kind,s.root,core.vec3(s.size,h,s.size),s.angle)
     }

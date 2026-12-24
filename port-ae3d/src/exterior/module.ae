@@ -6,6 +6,7 @@ import std.list
 
 struct Exterior {
     enabled: bool
+    preview: bool
     view: int
     camera: *Camera
     models: ptr

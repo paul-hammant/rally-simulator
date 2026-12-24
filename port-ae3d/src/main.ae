@@ -372,11 +372,20 @@ update(state: ptr, go: *GameObject, delta: float) {
     else { core.camera_set_roll(cam,-car.roll) }
 
     heading = core.vec3(-sin(car.yaw),0.0,-cos(car.yaw))
-    capture = exterior.prepare(&r.outsideLight,e,center,heading,r.time,level>=2 && inside)
-    visibility = cam
+    capture = exterior.prepare(&r.outsideLight,e,center,heading,r.time,level>=2 && r.view <= 3)
+    visibility = null as *Camera
     if capture { visibility = r.outsideLight.camera }
-    scenery.update(r.grove,center,car.yaw,ticks as float*drive.DT,level,r.rig.active || r.trial.variant == bench.NO_GROVE,visibility)
-    if capture { exterior.capture(&r.outsideLight,e,r.streaks) }
+    scenery.update(r.grove,center,car.yaw,ticks as float*drive.DT,level,r.rig.active || r.trial.variant == bench.NO_GROVE,cam,visibility)
+    if capture {
+        exterior.capture(&r.outsideLight,e,r.streaks)
+        for i in 0..list.size(r.roads) {
+            road = list.get_raw(r.roads,i) as *Model
+            core.model_set_uniform_vec3(road,"probeAxis",r.outsideLight.camera.front)
+        }
+    }
+    if r.outsideLight.preview && r.outsideLight.ready {
+        _shown = engine.view_blit(e,r.outsideLight.view,12,12,384,192)
+    }
     volume = 1.0
     if r.muted || r.paused { volume = 0.0 }
     synth.set_bus_volume(r.mixer,"stage",volume)
@@ -741,8 +750,13 @@ main() {
         cockpit.shade(lighting,r.driver,2)
         for i in 0..2 { cockpit.shade(lighting,r.mirrors[i] as *Model,4) }
     }
-    exterior.init(&r.outsideLight,scenedsl.models(race),simple_gl && core.env_int("RALLY_EXTERIOR",1) == 1)
+    exteriorMode = core.env_int("RALLY_EXTERIOR",1)
+    exterior.init(&r.outsideLight,scenedsl.models(race),simple_gl && exteriorMode > 0)
+    r.outsideLight.preview = exteriorMode == 2
     if simple_gl {
+        if core.env_int("RALLY_GLOSS",1) == 1 {
+            for i in 0..list.size(r.roads) { list.add_raw(r.outsideLight.receivers,list.get_raw(r.roads,i)) }
+        }
         list.add_raw(r.outsideLight.receivers,r.driver as ptr)
         for i in 0..2 { list.add_raw(r.outsideLight.receivers,r.glove[i]) }
         for i in 0..5 { list.add_raw(r.outsideLight.receivers,r.cabin[i]) }

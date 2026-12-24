@@ -33,6 +33,9 @@ main() {
     binding(road.fragment_source,"vec3 forward")
     binding(road.fragment_source,"vec3 viewPos")
     binding(road.fragment_source,"sampler2D normalMap")
+    binding(road.fragment_source,"vec3 probeAxis")
+    binding(road.fragment_source,"sampler2D emissiveMap")
+    binding(road.fragment_source,"int hasEmissiveMap")
     driver = cabinshader.lighting()
     save("driver",driver)
     vs = driver.vertex_source
