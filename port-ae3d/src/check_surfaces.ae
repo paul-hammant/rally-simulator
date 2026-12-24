@@ -10,4 +10,5 @@ save(name: string, shader: Shader) {
 
 main() {
     save("foliage",surfaces.foliage())
+    save("road",surfaces.road())
 }

@@ -13,61 +13,6 @@ extern sin(x: float) -> float
 extern cos(x: float) -> float
 extern fabs(x: float) -> float
 
-// A wet film reflects more sky at grazing angles. Reuse the asphalt
-// relief at two scales to break up the film into irregular pools.
-const ROAD_VERTEX = <<GLSL
-#version 410 core
-layout(location=0) in vec3 position;
-layout(location=1) in vec2 uv;
-uniform mat4 viewProjection;
-uniform vec3 viewPos;
-out vec2 tex;
-out vec3 eye;
-void main(){
-    tex = uv;
-    eye = viewPos-position;
-    gl_Position = viewProjection * vec4(position,1.);
-}
-GLSL
-
-const ROAD_FRAGMENT = <<GLSL
-#version 410 core
-in vec2 tex;
-in vec3 eye;
-uniform sampler2D textureSampler;
-uniform sampler2D normalMap;
-uniform vec3 viewPos;
-uniform vec3 vehicle;
-uniform vec3 forward;
-out vec4 colour;
-void main(){
-    vec3 stone = texture(textureSampler,tex).rgb;
-    vec2 slope = texture(normalMap,tex).rg-.5;
-    float wet = texture(textureSampler,tex*.21).g;
-    float pool = smoothstep(.075,.17,wet+.035*sin(tex.y*1.4+tex.x*7.));
-    float grazing = pow(1.-clamp(abs(normalize(eye).y)+slope.x*.18,0.,1.),4.);
-    // Break up the reflected canopy along the road. Water gathers in
-    // wheel paths and thins at the gravel boundary.
-    float verge = smoothstep(.72,.92,abs(tex.x)+.11*slope.x);
-    float path = 1.-smoothstep(.035,.14,abs(abs(tex.x)-.255+.024*sin(tex.y)));
-    pool = clamp(pool+.24*path-.6*verge,0.,1.);
-    float canopy = .12*sin(2.7*tex.y)+.07*sin(7.3*tex.y+4.*slope.y);
-    float sky = smoothstep(.0,.66,.73-abs(tex.x)+canopy+.32*slope.x);
-    vec3 shine = mix(vec3(.05,.075,.065),vec3(.42,.51,.56),sky);
-    vec3 road = mix(stone*.68,shine,grazing*(.14+.70*pool));
-    road = mix(road,stone*vec3(.69,.54,.38),verge*.62);
-    vec2 offset = (viewPos-eye-vehicle).xz;
-    vec2 local = vec2(dot(offset,forward.zx*vec2(1.,-1.)),dot(offset,forward.xz));
-    float rear = local.y+1.90;
-    float dx = abs(local.x)-.54+.18*slope.x;
-    float lamp = exp(-18.*dx*dx-1.8*rear*rear);
-    road += vec3(.19,.009,.002)*lamp*pool;
-    float contact = 1.-smoothstep(.76,1.18,length(local/vec2(1.04,2.12)));
-    road *= 1.-.86*contact;
-    colour = vec4(mix(road,vec3(.28,.33,.36),smoothstep(12.,100.,length(eye))),1.);
-}
-GLSL
-
 const ROAD: float[5] = [-2.75,-1.4,0.0,1.4,2.75]
 const BANK: float[7] = [3.55,4.4,6.0,8.0,15.0,30.0,52.0]
 const ROWS: float[4] = [5.6,10.0,17.0,27.0]
@@ -245,7 +190,11 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr) {
     bands = core.model_new()
     fence = core.model_new()
     cards = Shader {}
-    if simple_gl { cards = surfaces.foliage() }
+    asphalt = Shader {}
+    if simple_gl {
+        cards = surfaces.foliage()
+        asphalt = surfaces.road()
+    }
     seed = 341
     start = 0
     while start < t.n {
@@ -311,7 +260,7 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr) {
             core.model_set_shader(saplings,cards)
             core.model_set_shader(shrubs,cards)
             list.add_raw(roads,road as ptr)
-            core.model_set_shader(road,core.shader_new(ROAD_VERTEX,ROAD_FRAGMENT))
+            core.model_set_shader(road,asphalt)
         }
         finish(e,road,"Wet asphalt","asphalt")
         finish(e,gravel,"Shoulders","gravel")
