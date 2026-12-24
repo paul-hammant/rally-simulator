@@ -172,6 +172,35 @@ def foliage(name, meshes, width, height):
     Image.fromarray(image).save(OUT/(name+'.png'))
 
 
+def specimen(name, source, spacing=0):
+    """Export an instanced plant or prop with its original texture coordinates."""
+    part, faces, fields = source
+    pos, uv = fields['position'], fields['uv']
+    if spacing:
+        # Cluster nearby points within each UV island for small roadside props.
+        key = np.column_stack((np.floor(pos/spacing), np.floor(uv*18)))
+        _, keep, remap = np.unique(key, axis=0, return_index=True, return_inverse=True)
+        pos, uv = pos[keep], uv[keep]
+        faces = remap.reshape(-1)[faces]
+        faces = faces[(faces != np.roll(faces, 1, axis=1)).all(axis=1)]
+    with (OUT/(name+'.obj')).open('w') as out:
+        np.savetxt(out, pos, 'v %.5f %.5f %.5f')
+        np.savetxt(out, np.column_stack((uv[:,0], 1-uv[:,1])), 'vt %.6f %.6f')
+        for a,b,c in faces+1:
+            out.write(f'f {a}/{a} {b}/{b} {c}/{c}\n')
+    image = Image.open(SRC/(part['tex']+'.webp')).convert('RGBA')
+    image.thumbnail((1024,1024))
+    image.save(OUT/(name+'.png'))
+
+
+def roadside(plants):
+    specimen('stone', plants['boulder_01'], .24)
+    specimen('boulder', plants['boulder_01'], .091)
+    specimen('stump', plants['tree_stump_01'], .037)
+    specimen('log', plants['dead_tree_trunk_02'], .05)
+    specimen('tuft', plants['grass_medium_01_2'])
+
+
 def mist():
     y,x = np.mgrid[-31:32,-31:32]/31
     pixels = np.full((63,63,4),255,np.uint8)
@@ -195,6 +224,7 @@ if __name__ == '__main__':
             if name == 'body':
                 cockpit('posed', indices, fields, spacing[name])
     plants = {item[0]['name']: item for item in decode('plants')}
+    roadside(plants)
     foliage('fir', [plants['fir_tree_01_0_1_t'],plants['fir_tree_01_0_1']], 8,20)
     foliage('shrub', [plants['shrub_02_0'], plants['fern_02_0']], 1.65,1.78)
     foliage('sapling', [plants['fir_sapling_medium_2_0_t'],
