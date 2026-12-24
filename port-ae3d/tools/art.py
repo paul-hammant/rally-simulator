@@ -146,4 +146,6 @@ if __name__ == '__main__':
                 cockpit('posed', indices, fields, spacing[name])
     plants = {item[0]['name']: item for item in decode('plants')}
     foliage('fir', [plants['fir_tree_01_0_1_t'],plants['fir_tree_01_0_1']], 8,20)
-    foliage('shrub', [plants['shrub_02_2']], 2.2,1.42)
+    foliage('shrub', [plants['shrub_02_0'], plants['fern_02_0']], 1.65,1.78)
+    foliage('sapling', [plants['fir_sapling_medium_2_0_t'],
+                        plants['fir_sapling_medium_2_0']], 5.1,6.2)

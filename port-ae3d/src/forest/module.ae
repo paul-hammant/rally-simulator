@@ -19,9 +19,12 @@ uniform mat4 viewProjection;
 uniform vec3 viewPos;
 out vec2 tex;
 out float mist;
+out float shade;
 void main(){
     tex = uv;
-    mist = smoothstep(10.,100.,length(position-viewPos));
+    float distanceToEye=length(position-viewPos);
+    mist=1.-exp(-.008*max(0.,distanceToEye-4.)-.000105*distanceToEye*distanceToEye);
+    shade=.78+.19*sin(.46*position.x+.29*position.z);
     gl_Position = viewProjection * vec4(position,1.);
 }
 GLSL
@@ -30,13 +33,14 @@ const CARD_FRAGMENT = <<GLSL
 #version 410 core
 in vec2 tex;
 in float mist;
+in float shade;
 uniform sampler2D textureSampler;
 out vec4 colour;
 void main(){
     vec4 leaf = texture(textureSampler,tex);
-    if(leaf.a < .22) discard;
-    vec3 light = leaf.rgb * mix(.32,.91,tex.y);
-    colour = vec4(mix(light,vec3(.28,.33,.36),mist),1.);
+    if(leaf.a < .19) discard;
+    vec3 light = leaf.rgb * shade * mix(.32,.94,tex.y) * vec3(.85,1.,.94);
+    colour = vec4(mix(light,vec3(.31,.365,.39),mist),1.);
 }
 GLSL
 
@@ -188,6 +192,7 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr) {
         earth = core.model_new()
         trees = core.model_new()
         shrubs = core.model_new()
+        saplings = core.model_new()
         stop = start+CHUNK
         if stop > t.n { stop = t.n }
         for i in start..stop {
@@ -205,7 +210,17 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr) {
                     seed = seed*16807%65521
                     f = seed as float/65521.0
                     p = point(t,i,side*(3.62+f*3.0))
-                    plant(shrubs,p,6.28*f,0.36+f*0.8,0.28+f*1.25)
+                    plant(shrubs,p,6.28*f,0.39+f*0.65,0.52+f*1.57)
+                }
+                // The lower canopy uses a separate sequence so changing
+                // its density never moves a collidable trunk.
+                if i%2 == k {
+                    f = ((i*293+k*73)%541) as float/541.0
+                    p = point(t,i,side*(5.85+f*5.2))
+                    if fabs(stage.project(t,p.x,p.z,i).lat) > 5.0 {
+                        h = 2.5+f*4.1
+                        plant(saplings,p,f*6.28,0.40*h,h)
+                    }
                 }
                 if i%2 == 0 {
                     for j in 0..4 {
@@ -227,6 +242,7 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr) {
         core.model_set_normal_strength(road,0.42)
         if simple_gl {
             core.model_set_shader(trees,core.shader_new(CARD_VERTEX,CARD_FRAGMENT))
+            core.model_set_shader(saplings,core.shader_new(CARD_VERTEX,CARD_FRAGMENT))
             core.model_set_shader(shrubs,core.shader_new(CARD_VERTEX,CARD_FRAGMENT))
             list.add_raw(roads,road as ptr)
             core.model_set_shader(road,core.shader_new(ROAD_VERTEX,ROAD_FRAGMENT))
@@ -235,6 +251,7 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr) {
         finish(e,gravel,"Shoulders","gravel")
         finish(e,earth,"Banks","forest")
         finish(e,trees,"Fir","fir",true)
+        finish(e,saplings,"Young firs","sapling",true)
         finish(e,shrubs,"Undergrowth","shrub",true)
         start = stop
     }
