@@ -113,7 +113,8 @@ def cockpit(name, faces, fields, spacing):
             code = np.rint(weights[:,:2]*255)
             code[:,0] += (weights[:,3]>.5)*256
             head = weights[:,2]>0
-            code[head,0] = 512
+            # On the helmet the fourth weight identifies the mirrored lens.
+            code[head,0] = 512 + (weights[head,3]>.5)
             code[head,1] = np.rint(weights[head,2]*255)
             st = np.clip(st,0,.9999)+code
         np.savetxt(out, st, 'vt %.6f %.6f')
