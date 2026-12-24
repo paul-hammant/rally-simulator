@@ -21,24 +21,35 @@ The program links against system libraries including GLFW, libc and libm. Use `l
 | Throttle, automatic gearbox, springs, tyres, collision response and autopilot | [drive](src/drive/module.ae) |
 | Procedural road and forest meshes, signs, OpenGL road and leaf shaders | [forest](src/forest/module.ae) |
 | OpenGL driver pose and cockpit lighting | [cockpit](src/cockpit/module.ae) |
+| Live dashboard texture | [instruments](src/instruments/module.ae) |
+| Projected rain, blade motion and GPU refraction | [glass](src/glass/module.ae), [wiper](src/wiper/module.ae), [refraction](src/refraction/module.ae) |
+| Rear tyre spray | [spray](src/spray/module.ae) |
 | Offline geometry decoder, mesh simplification, tree and shrub projections | [tools/art.py](tools/art.py) |
 | Offline coupe bodywork, livery, rim and wheel meshes | [tools/coupe.py](tools/coupe.py) |
 
-The Aether scene, vector HUD and synthesizer use trailing blocks. Road sections use the mesh API directly, one batch per material per 96 m. Each section has its own bounds for frustum culling. Tree collisions use the same placement as the visible trunks.
+The Aether scene, vector HUD and synthesizer use trailing blocks. Road sections use the mesh API directly, one batch per material per 96 m. Each section has its own bounds for frustum culling. Mature firs supply the collision trunks. Young firs, ferns and shrubs are decoration.
 
 ## Timing and tests
 
+OpenGL requests a zero swap interval and uses Ae3D's frame clock to limit presentation to 60 FPS. This avoids long waits observed on virgl. For display-synchronised presentation use `RALLY_VSYNC=1`. To try another limit use `AE3D_FRAME_CAP=45`, or set it to zero to disable the cap. Vulkan keeps its own presentation defaults.
+
 `RALLY_PROFILE=1 ./build/rally` reports FPS, physics ticks per second and time spent advancing the simulation per frame. Aether accumulates elapsed monotonic time in fractions of a 240 Hz tick. At 8 FPS a frame advances 30 ticks. This is a single-threaded fixed-step simulation. Input is sampled once per frame. A pause advances no ticks, and a gap longer than two seconds falls back to the engine delta to avoid simulating a long suspend.
 
-The build runs [native checks](src/check.ae). Run `./smoke.sh` on a desktop or `xvfb-run -a ./smoke.sh` on a virtual display for five camera captures. Each bounded run must create a fresh PNG. For software Vulkan on Debian with Mesa, select the installed lavapipe driver explicitly if Xvfb lacks DRI3.
+The build runs [native checks](src/check.ae). Run `./smoke.sh` on a desktop or `xvfb-run -a ./smoke.sh` on a virtual display for five camera captures. The smoke test uses Pillow to check contrast and distinguish views. Each bounded run must create a fresh PNG. For software Vulkan on Debian with Mesa, select the installed lavapipe driver explicitly if Xvfb lacks DRI3.
 
 The optional `node test.cjs` compares the binary trace written by `build/check` with the original game.js physics. It tests every centre-line sample, surface heights, two autopilot laps and manual runs. Height probes include points 25 cm along each tangent and points directly on segment boundaries. A last-bit change on the boundary can select the adjacent tangent, so the boundary checks report their own error in millimetres and enforce a 4 mm tolerance. The native collision test supplies its own trunk because the browser's headless physics fixture has no scenery.
+
+Run `./profile.sh` on the desktop to measure 1,800 frames each in the cabin and chase views, with the first interval reported separately. The script saves the raw output in `build/profile-1.log` and `build/profile-3.log`. Set `AE3D_FRAMES` for shorter or longer trials.
+
+The engine caches parsed meshes under `build/cache/meshes` beside the game. Set `AE3D_MESH_CACHE=off` to disable caching or supply a writable path. Meshes are reloaded when their file size or timestamp changes.
 
 ## Rendering options
 
 Press U to hide or restore the timing panel. Start with `RALLY_HUD=0` for clean screenshots. H still shows help and the instruments stay active.
 
 OpenGL uses dedicated GLSL programs for the road, foliage and cockpit. `RALLY_SHADERS=0` selects the standard ae3d materials. Vulkan also uses those materials and the static driver pose. `RALLY_VIEW=1` selects the camera closest to the repository cover. Shadows start off and Q toggles them. The forest cards themselves do not cast shadows. The rain volume is concentrated near the camera to reduce particle work.
+
+The OpenGL windscreen uses an Aether quoted screen pass with the projected pane basis. Set `RALLY_REFRACTION=0` for HUD drops, which are also used on Vulkan and with `RALLY_SHADERS=0`. The refraction pass currently samples the composite before FXAA. The mirrors use tinted glossy surfaces and the road uses an approximation of sky and canopy reflections.
 
 See [GAPS.md](../GAPS.md) for dependency issues and [PROGRESS.md](PROGRESS.md) for remaining work.
 

@@ -18,7 +18,7 @@ The Debian x86-64 build runs the game and 240 Hz simulation in one native proces
 
 For a fresh build, place the repository beside `ae3d` with its `deps/aephysics` submodule initialized. Install Aether 0.1020.0, the engine's native development dependencies, Python 3, NumPy and Pillow with WebP support. Run `./port-ae3d/build.sh` or add `--quick` for an unoptimized development build. The build converts assets offline and runs native checks. Keep the generated `art/` and `resources/` directories beside the executable. It loads Debian system libraries including GLFW dynamically. No Node.js or Python interpreter is needed to play.
 
-The game starts on autopilot in chase view. Press an arrow or WASD to take over. Space pulls the handbrake, P toggles autopilot, R resets on the road, Enter pauses driving, M mutes, H shows help and Q toggles shadows. C cycles the five views. Keys 1 through 5 select cabin, driver, chase, orbit and windshield.
+The game starts on autopilot in chase view. Press an arrow or WASD to take over. Space pulls the handbrake, P toggles autopilot, R resets on the road, Enter pauses driving, M mutes, U toggles the HUD, H shows help and Q toggles shadows. C cycles the five views. Keys 1 through 5 select cabin, driver, chase, orbit and windshield.
 
 ```sh
 RALLY_VIEW=1 RALLY_PROFILE=1 ./port-ae3d/build/rally
