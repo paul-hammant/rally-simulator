@@ -34,3 +34,15 @@ All five OpenGL views produced captures under Xvfb. The software Vulkan driver r
 The steering column carries an emissive display with gear, speed, RPM rounded to hundreds and ten shift lights. View 2 shows the entire display. The driver's glove can obscure the right edge in view 1. The driver and windscreen cameras share the lower aim point. Native tests cover rain clearing through both blade reversals.
 
 On the same virgl desktop at 960×540, the optimized cockpit replay measured 60.4 and 60.0 FPS in its two full passes. A separate 900-frame wall-clock run in view 1 reported 9 FPS in the first second and 48–61 FPS thereafter, with 239–241 physics ticks/s throughout. The five-camera Xvfb smoke test ran concurrently. Startup and longer drives still need profiling. These measurements do not isolate a single cause for the earlier slow frames.
+
+## Steering wheel and cockpit comparison
+
+| Browser cover | Native OpenGL on virgl |
+| --- | --- |
+| ![Cover](../media/cover.jpg) | ![Native cockpit](shots/wheel.png) |
+
+The cameras show different points on the course. Reproduce the native frame from the repository root with `RALLY_HUD=0 RALLY_BENCH=1 AE3D_SNAPSHOT=/tmp/cabin.png ./port-ae3d/build/rally`. Press U during normal driving to toggle the panel.
+
+View 1 now looks farther up the road. The wheel has tapered spokes, a recessed hub, six fasteners, a curved stripe and four controls. The glove mesh uses 13,912 triangles per hand. OpenGL adds dashboard grain and a seam. The driver still has visible helmet and glove artefacts, the pillars obscure more of the road than in the cover, and the rain lacks refraction.
+
+The refreshed optimized build measured 60.6 and 60.1 FPS in the full passes with the HUD hidden. The previous build with its original assets and HUD enabled measured 36.6 and 33.7 FPS earlier in the same session. The runs had different loads and conditions, so these numbers cannot establish a speedup.
