@@ -18,6 +18,10 @@ Tested with Aether 0.1020.0, ae3d 92750efa and its aephysics checkout bc7ce26 on
 
 - **Scene colour in an OpenGL screen pass.** The quoted shader API has `gpu.bind_scene_color`. In this GL checkout, `draw_screen_pass` assigns sampler units without explicitly binding the requested scene image. The rally lens uses sampler zero with FXAA enabled, where the current renderer leaves its display-ready composite. This depends on pass ordering and replaces the FXAA output in the cockpit. A stable binding for the resolved frame would remove that dependency. Set `RALLY_REFRACTION=0` to use projected HUD drops instead.
 
+- **Vulkan fallback on software Mesa.** On llvmpipe, three frames in view 2 showed heavy speckling over the dashboard and gloves. The same camera in OpenGL was clear. Reproduce with `AE3D_API=vulkan RALLY_VIEW=2 AE3D_FRAMES=3 AE3D_SNAPSHOT=/tmp/rally-vk.png ./port-ae3d/build/rally`. This is a backend difference under investigation. Hardware Vulkan has not been tested.
+
+- **Variable swap delays on virgl.** With vertical sync, 14 measured chase frames averaged 506 ms inside Ae3D drawing and 1.07 ms in simulation during a slow desktop interval. The earlier executable also slowed down. Forcing Mesa swap interval zero for a separate 28-frame test reduced drawing to 3.92 ms. These measurements include driver waits. They do not establish an engine defect.
+
 ## Aether 0.1020.0
 
 No confirmed compiler or runtime defect so far. The standalone executable uses the native Aether simulation. The JavaScript comparison is an optional development test.
