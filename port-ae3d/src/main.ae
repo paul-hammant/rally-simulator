@@ -34,6 +34,7 @@ import ae3d.hudvg
 import ae3d.hudvg (panel, fill, radius, colour, text)
 import ae3d.weather
 import ae3d.synth
+import ae3d.audio
 import ae3d.scenedsl
 import ae3d.scenedsl (scene, sun, group, model, cube, quad, sphere, scale3, position, rotate, matte, glossy, material, texture, surface, emissive)
 
@@ -95,6 +96,19 @@ struct Rally {
     mixer: *SynthMixer
     motor: *SynthVoice
     tyres: *SynthVoice
+    wind: *AudioSource
+    bladeSound: *AudioSource
+}
+
+loop_effect(e: *Engine, path: string) -> *AudioSource {
+    clip = audio.source(engine.object(e,path,null),path,audio.EFFECTS)
+    if clip != null {
+        audio.set_spatial(clip,false)
+        audio.set_looping(clip,true)
+        audio.set_volume(clip,0.0)
+        audio.play(clip)
+    }
+    return clip
 }
 
 sounds(r: *Rally) {
@@ -119,7 +133,8 @@ sounds(r: *Rally) {
     }
     r.tyres = synth.voice(m, "stage") {
         pink(0.8)
-        bandpass(950.0, 1.5)
+        bandpass(1050.0, 1.5)
+        tag("surface")
         gain(0.0)
         tag("slip")
     }
@@ -358,7 +373,22 @@ update(state: ptr, go: *GameObject, delta: float) {
     synth.set_bus_volume(r.mixer,"stage",volume)
     synth.set_pitch(r.motor,car.rpm/1500.0)
     synth.set(r.motor,"tone",260.0+car.rpm*0.16+car.throttle*1100.0)
-    synth.set(r.tyres,"slip",car.slip*0.5)
+    speedAbs = car.vx
+    if speedAbs < 0.0 { speedAbs = -speedAbs }
+    skid = car.slip*1.2+car.spin*0.4
+    if controls.handbrake && !r.auto_drive { skid = skid+0.3 }
+    tyreGain = 0.32*core.clampf(skid,0.0,1.0)*core.clampf(speedAbs/8.0,0.0,1.0)
+    cutoff = 1050.0
+    if car.lat < -2.75 || car.lat > 2.75 {
+        cutoff = 380.0
+        tyreGain = tyreGain+0.22*core.clampf(speedAbs/10.0,0.0,1.0)
+    }
+    synth.set(r.tyres,"surface",cutoff)
+    synth.set(r.tyres,"slip",tyreGain)
+    sweep = sin(r.time*wiper.PI/wiper.HALF_PERIOD)
+    if sweep < 0.0 { sweep = -sweep }
+    audio.set_volume(r.wind,volume*0.35*core.clampf(car.vx/40.0,0.0,1.0))
+    audio.set_volume(r.bladeSound,volume*0.38*sweep*sweep*sweep)
     ui = engine.hud(e)
     white = hud.rgba(1.0,1.0,1.0,1.0)
     dark = hud.rgba(0.01,0.025,0.035,0.82)
@@ -717,6 +747,8 @@ main() {
     engine.set_fog(e,core.fog_distance(12.0,100.0,core.vec3(0.34,0.40,0.43),1.0))
     sounds(&r)
     _player = synth.play(e,r.mixer)
+    r.wind = loop_effect(e,"effects/wind.wav")
+    r.bladeSound = loop_effect(e,"effects/blade.wav")
     keys = engine.input(e)
     input.bind_key(keys,"left",platform.KEY_LEFT)
     input.bind_key(keys,"right",platform.KEY_RIGHT)

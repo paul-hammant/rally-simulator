@@ -12,6 +12,8 @@ if [ "$(grep -c '^articulation_dof_count(' "$file")" = 2 ]; then
     mv "$file.tmp" "$file"
 fi
 cp ../../ae3d/resources/fonts/PT_Sans* build/resources/fonts/
+mkdir -p build/effects
+cp effects/*.wav build/effects/
 python3 tools/art.py
 python3 tools/coupe.py
 ae build src/check.ae -o build/check
