@@ -132,7 +132,15 @@ def foliage(name, meshes, width, height):
     Image.fromarray(image).save(OUT/(name+'.png'))
 
 
+def mist():
+    y,x = np.mgrid[-31:32,-31:32]/31
+    pixels = np.full((63,63,4),255,np.uint8)
+    pixels[:,:,3] = 255*np.maximum(0,1-x*x-y*y)**2
+    Image.fromarray(pixels).save(OUT/'mist.png')
+
+
 if __name__ == '__main__':
+    mist()
     for key in ('asphalt','asphalt_n','forest','gravel','bark','driver_c','glove_c'):
         image = Image.open(SRC/(key+'.webp')).convert('RGB')
         image.thumbnail((1024,1024))

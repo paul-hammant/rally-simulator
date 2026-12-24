@@ -4,6 +4,7 @@ import std.fs
 import stage
 import drive
 import forest
+import spray
 import bench
 import cockpit
 import instruments
@@ -30,6 +31,7 @@ extern exit(code: int)
 
 struct Rally {
     body: *Model
+    wake: Wake
     outside: ptr[3]
     cabin: ptr[5]
     driver: *Model
@@ -196,6 +198,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     }
     // Explicit model visibility works on both GL and Vulkan.
     inside = inside_view(r.view)
+    spray.update(&r.wake,car,&r.track,r.time,!inside)
     wet = inside && r.lens != null && r.trial.variant != bench.NO_GLASS
     if wet != r.refracting {
         if wet { engine.set_screen_pass(e,r.lens,null) }
@@ -432,6 +435,7 @@ main() {
         cockpit.shade(r.driver,2)
     }
     objects = scenedsl.place(e,race)
+    spray.attach(e,&r.wake)
     w = weather.new(e)
     weather.set(w,weather.RAIN,0.78)
     // Keep the wet sky and surfaces while limiting the streaks and

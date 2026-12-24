@@ -1,0 +1,64 @@
+// The two rear tyres share a single point instance stream. Evaluate each
+// short ballistic arc from simulation time so pause freezes the spray.
+import ae3d.core
+import ae3d.engine
+import drive
+import stage
+extern floor(x: float) -> float
+extern sin(x: float) -> float
+extern cos(x: float) -> float
+
+const COUNT = 240
+struct Wake {
+    droplets: *Model
+    xyz: float[720]
+}
+
+attach(e: *Engine, w: *Wake) {
+    m = core.model_new()
+    n = core.vec3(0.0,0.0,1.0)
+    core.mesh_push_vertex(m.mesh,core.vec3(-0.5,-0.5,0.0),0.0,0.0,n)
+    core.mesh_push_vertex(m.mesh,core.vec3(0.5,-0.5,0.0),1.0,0.0,n)
+    core.mesh_push_vertex(m.mesh,core.vec3(0.5,0.5,0.0),1.0,1.0,n)
+    core.mesh_push_vertex(m.mesh,core.vec3(-0.5,0.5,0.0),0.0,1.0,n)
+    core.mesh_push_triangle(m.mesh,0,1,2)
+    core.mesh_push_triangle(m.mesh,0,2,3)
+    core.model_set_texture(m,"art/mist.png")
+    core.model_matte(m,0.64,0.71,0.74)
+    core.model_set_casts_shadow(m,false)
+    core.model_set_billboard(m,2)
+    core.model_set_scale(m,0.32,0.21,1.0)
+    core.model_update_matrix(m)
+    core.model_recalculate_bounds(m)
+    core.model_enable_instancing(m,COUNT)
+    core.model_enable_point_instancing(m)
+    core.model_enable_instance_colors(m)
+    core.model_set_alpha(m,0.23)
+    engine.add_model(e,m)
+    w.droplets = m
+}
+
+update(w: *Wake, car: *Vehicle, track: *Track, time: float, exterior: bool) {
+    m = w.droplets
+    m.visible = exterior && car.vx > 2.0
+    if !m.visible { return }
+    speed = stage.clamp((car.vx-2.0)/20.0,0.0,1.0)
+    core.model_set_alpha(m,0.135*speed)
+    sx = sin(car.yaw)
+    cz = cos(car.yaw)
+    for i in 0..COUNT {
+        side = (i%2*2-1) as float
+        noise = ((i*127)%251) as float/251.0
+        phase = time*1.8+((i*67)%241) as float/241.0
+        age = (phase-floor(phase))*0.55
+        back = 1.57+age*car.vx*(0.35+0.45*noise)
+        across = side*(0.76+age*(((i*97)%257) as float/257.0*4.0-1.50))+age*car.vy
+        x = car.x+sx*back+cz*across
+        z = car.z+cz*back-sx*across
+        rise = age*((1.1+speed*(0.6+((i*59)%263) as float/263.0*2.2))-4.905*age)
+        w.xyz[i*3] = x
+        w.xyz[i*3+1] = stage.ground(track,x,z,car.index)+0.04+rise
+        w.xyz[i*3+2] = z
+    }
+    core.model_set_instance_positions(m,&w.xyz[0],COUNT)
+}
