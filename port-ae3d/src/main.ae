@@ -94,6 +94,7 @@ struct Rally {
     fps: int
     hz: int
     profile: bool
+    captureTicks: int
     benchmark: bool
     trial: Trial
     physics_ms: float
@@ -204,7 +205,13 @@ update(state: ptr, go: *GameObject, delta: float) {
         dt = 1.0/60.0
         if r.trial.runs == bench.PASSES { dt = 0.0 }
     } else if r.paused { dt = 0.0 }
+    // Match the browser manual step() API without depending on startup time.
+    if r.captureTicks >= 0 { dt = r.captureTicks as float*drive.DT }
     ticks = drive.advance(&r.sim,&r.track,dt,controls,r.auto_drive)
+    if r.captureTicks >= 0 {
+        probe = &r.sim.car
+        println("capture ticks ${ticks} x ${probe.x} z ${probe.z} yaw ${probe.yaw} speed ${probe.vx}")
+    }
     r.time = r.time+ticks as float*drive.DT
     r.elapsed = r.elapsed+elapsed
     r.ticks = r.ticks+ticks
@@ -222,7 +229,9 @@ update(state: ptr, go: *GameObject, delta: float) {
         r.physics_ms = 0.0
     }
     car = &r.sim.car
-    mount.step(&r.motion,car,ticks as float*drive.DT,r.time)
+    mountDt = ticks as float*drive.DT
+    if r.captureTicks >= 0 { mountDt = 1.0/60.0 }
+    mount.step(&r.motion,car,mountDt,r.time)
     center = core.vec3(car.x, car.y, car.z)
     up = core.vec3(0.0,1.0,0.0)
     right = core.vec3(1.0,0.0,0.0)
@@ -490,6 +499,10 @@ main() {
         r.profile = false
         engine.set_frame_limit(e,bench.TOTAL*bench.PASSES+1)
     }
+    r.captureTicks = core.env_int("RALLY_CAPTURE_TICKS",-1)
+    if !r.benchmark && r.captureTicks >= 0 && r.captureTicks <= 72000 {
+        engine.set_frame_limit(e,1)
+    } else { r.captureTicks = -1 }
     stage.generate(&r.track)
     drive.reset(&r.sim,&r.track,0)
     simple_gl = core.text(os.getenv("AE3D_API")) == "opengl" && core.env_int("RALLY_SHADERS",1) == 1
