@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rally · Visual comparison</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101518;color:#edf2ef;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:3vw}header,nav,footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+h1{font-size:clamp(22px,4vw,36px);margin:0 auto 0 0;letter-spacing:-.04em}
+small,footer{color:#b5c4ca;font-variant-numeric:tabular-nums}
+nav{margin:20px 0}button{background:#222d33;color:inherit;border:1px solid #43535b;border-radius:6px;padding:8px 13px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#bef264;color:#13210d;border-color:transparent}
+section{position:relative;aspect-ratio:16/9;--split:50%;background:#182127}
+img{position:absolute;width:100%;height:100%;inset:0}#before{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+section:after{content:"";position:absolute;left:var(--split);width:2px;background:#bef264;top:0;bottom:0;pointer-events:none}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+section:focus-within{outline:2px solid white}footer{justify-content:space-between;margin:12px 0}
+footer button{font-size:14px}p{max-width:80ch}#data{color:#bef264}
+</style>
+<main>
+<header><h1>Rally · Visual comparison</h1><small>HIGH &nbsp; / &nbsp; 960 × 540 &nbsp; / &nbsp; 240 Hz</small></header>
+<nav aria-label="Camera"></nav>
+<section><img id="after" alt="Native Ae3D"><img id="before" alt="Browser Three.js"><input type="range" min="0" max="100" value="50" aria-label="Percentage of browser image visible"></section>
+<footer><button data-cut="100">Three.js</button><button data-cut="50">Drag to compare</button><button data-cut="0">Ae3D</button></footer>
+<div id="data"></div><p id="note"></p>
+<small>Each frame starts from reset on autopilot. The vehicle pose is matched. Camera framing, particle patterns and wiper phase can differ.</small>
+</main>
+<script>
+const views = [
+["Behind driver", 360, "Compare the skyline above the bend, then the bottom of the dashboard. The hills and open fence line disappear behind tall trees in Ae3D. The switch panel and cables are missing, and less of the wheel is visible."],
+["Driver’s eyes", 2400, "Both displays show third gear and 113 km/h. Compare the shoulder on the right, the glove texture, and the new mirror at the left. Wet patches and warm gravel give way to a more uniform silver road in Ae3D."],
+["Chase", 5760, "The rear stripe and number 27 line up well. Compare the fence and distant hills on the left, the hard asphalt border on the right, the tail lamps and the density of the two spray plumes."],
+["Studio", 0, "The Ae3D camera looks down more steeply. The dark rectangular dash hides part of the frame. Look at the spring colours, wheel spokes, cage joints and the sharp horizon behind the car."],
+["Windscreen", 360, "Both show outward-moving beads. The browser has brighter curved sweep marks and denser streaks. Its blade starts 0.23 seconds ahead, so the two clear regions have different boundaries."]
+]
+const get = s => document.querySelector(s)
+const slider = get('input')
+function cut(value) {
+  slider.value = value
+  get('section').style.setProperty('--split', value + '%')
+}
+slider.oninput = () => cut(slider.value)
+for(const button of document.querySelectorAll('[data-cut]')) button.onclick = () => cut(button.dataset.cut)
+views.forEach(([name,ticks,note],index) => {
+  const button = document.createElement('button')
+  button.textContent = name
+  button.onclick = () => {
+    for(const item of get('nav').children) item.setAttribute('aria-pressed',item===button)
+    const file = (index+1)+'-'+ticks+'.png'
+    get('#before').src = 'browser-'+file
+    get('#after').src = 'native-'+file
+    get('#data').textContent = (ticks/240).toFixed(1)+' seconds · '+ticks+' physics ticks'
+    get('#note').textContent = note
+  }
+  get('nav').append(button)
+})
+get('nav button').click()
+</script>
+</html>

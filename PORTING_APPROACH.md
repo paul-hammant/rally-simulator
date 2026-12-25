@@ -122,6 +122,8 @@ The Vulkan windscreen binds the scene's HDR colour before tone mapping. The two 
 
 ### Timing and tests
 
+The [five-camera comparison](port-ae3d/visual/README.md) pairs browser and Ae3D frames by simulation tick. Open [the local viewer](port-ae3d/visual/index.html) in a browser to slide between the captures.
+
 OpenGL requests a zero swap interval and uses Ae3D's frame clock to limit presentation to 60 FPS. This avoids long waits observed on virgl. For display-synchronised presentation use `RALLY_VSYNC=1`. To try another limit use `AE3D_FRAME_CAP=45`, or set it to zero to disable the cap. Vulkan keeps its own presentation defaults.
 
 `RALLY_PROFILE=1 ./build/rally` reports FPS, physics ticks per second and time spent advancing the simulation per frame. Aether accumulates elapsed monotonic time in fractions of a 240 Hz tick. At 8 FPS a frame advances 30 ticks. This is a single-threaded fixed-step simulation. Input is sampled once per frame. A pause advances no ticks, and a gap longer than two seconds falls back to the engine delta to avoid simulating a long suspend.
