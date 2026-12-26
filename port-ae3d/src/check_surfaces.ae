@@ -26,6 +26,7 @@ save(name: string, shader: Shader) {
 
 main() {
     save("hills",surfaces.hills())
+    save("shoulder",surfaces.shoulder())
     save("meadow",surfaces.meadow())
     save("verge",surfaces.specimen())
     save("atlas",surfaces.impostor())

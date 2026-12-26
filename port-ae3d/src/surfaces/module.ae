@@ -88,7 +88,14 @@ road() -> Shader {
         relief = texture(normalMap,f.tex)
         sx = relief.x-0.5
         sy = relief.y-0.5
-        wet = texture(textureSampler,f.tex*0.21).y
+        // Broad shallow hollows and broken, darker seams under the film.
+        s = f.tex.y
+        x = f.tex.x
+        basin = sin(s*2.14+x*6.7+sin(s*4.6))+sin(s*5.3-x*4.8+sy*2.0)
+        wet = texture(textureSampler,f.tex*0.21).y+0.048*basin-0.026
+        joint = abs(x-0.18*sin(s*1.2)-0.38*sin(s*0.43)-0.024*sin(s*13.0)-0.013*sx)
+        crack = (1.0-smoothstep(0.001,0.005,joint))*smoothstep(0.0,0.65,sin(s*0.9))
+        stone = stone*(1.0-0.55*crack)
         surface = wet_asphalt(f.tex,f.eye,stone,sx,sy,wet,viewPos,vehicle,forward)
         if hasEmissiveMap != 0 {
             // Project the reflected ray into the 2:1, 90-degree capture.
@@ -107,6 +114,13 @@ road() -> Shader {
             color = rgb(texture(emissiveMap,vec2(0.5+u,0.5+v)))
             surface = mix_v3(surface,color*color,amount*0.48)
         }
+        // Gravel bleeds onto the tarmac in irregular fans. The mesh seam
+        // itself is always covered, including at the tightest bends.
+        bank = abs(x)+0.034*sin(s*3.7+x*2.3)+0.012*sin(s*17.0)+0.04*sy
+        dust = smoothstep(0.72,0.90,bank)
+        lip = smoothstep(0.845,0.916,abs(x))
+        grit = vec3(0.174,0.137,0.086)*(0.83+0.28*sx+0.11*sin(6.4*s))
+        surface = mix_v3(surface,grit,max(lip,dust*0.83))
         return vec4(mix_v3(surface,vec3(0.28,0.33,0.36),smoothstep(12.0,100.0,length_v3(f.eye))),1.0)
     }
     return pair(vs,ps)
@@ -232,8 +246,26 @@ meadow() -> Shader {
     ps = fragment("meadow_grass") quote | f: Canopy | {
         cover = rgb(texture(textureSampler,f.tex))
         field = smoothstep(3.0,10.0,abs(f.tex.x))
-        grass = mix_v3(cover*vec3(0.43,0.57,0.25),vec3(0.17,0.19,0.073),0.24+field*0.54)
-        return vec4(mix_v3(grass*f.shade,vec3(0.36,0.42,0.42),f.mist),1.0)
+        grass = mix_v3(cover*vec3(0.28,0.37,0.20),vec3(0.098,0.118,0.051),0.24+field*0.54)
+        return vec4(mix_v3(grass*f.shade,vec3(0.27,0.33,0.30),f.mist),1.0)
+    }
+    return pair(vs,ps)
+}
+
+shoulder() -> Shader {
+    viewProjection = zero_mat4()
+    viewPos = vec3(0.0,0.0,0.0)
+    textureSampler = Texture {image:null}
+    vs = vertex("shoulder") quote | v: SurfaceVertex | {
+        return Canopy { position:mul(viewProjection,vec4(v.position,1.0)), tex:v.uv,
+            mist:smoothstep(12.0,100.0,length_v3(viewPos-v.position)), shade:1.0 }
+    }
+    ps = fragment("loose_gravel") quote | f: Canopy | {
+        grit = rgb(texture(textureSampler,f.tex))
+        wash = smoothstep(1.375,1.78,abs(f.tex.x))
+        gravel = vec3(0.174,0.137,0.086)*(0.83+0.11*sin(4.266667*f.tex.y))
+        tint = mix_v3(gravel,grit*vec3(0.49,0.38,0.22),0.18+0.82*wash)
+        return vec4(mix_v3(tint,vec3(0.28,0.33,0.36),f.mist),1.0)
     }
     return pair(vs,ps)
 }

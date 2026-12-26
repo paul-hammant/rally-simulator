@@ -49,11 +49,17 @@ road_normal(t: *Track, i: int, offset: float) -> Vec3 {
     return core.v3_normalize(core.v3_cross(across,along))
 }
 
+bank_point(t: *Track, i: int, offset: float) -> Vec3 {
+    if fabs(offset) != 3.55 { return point(t,i,offset) }
+    drift = stage.noise((i%t.n) as float*0.45,offset+12.0)-0.5
+    return point(t,i,offset*(1.0+0.15*drift))
+}
+
 strip(m: *Model, t: *Track, i: int, left: float, right: float, tile: float, smooth: bool = false) {
-    a = point(t,i,left)
-    b = point(t,i,right)
-    c = point(t,i+1,right)
-    d = point(t,i+1,left)
+    a = bank_point(t,i,left)
+    b = bank_point(t,i,right)
+    c = bank_point(t,i+1,right)
+    d = bank_point(t,i+1,left)
     if smooth {
         v = i as float/tile
         top = (i+1) as float/tile
@@ -228,9 +234,11 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *L
     fence = core.model_new()
     asphalt = Shader {}
     pasture = Shader {}
+    loose = Shader {}
     if simple_gl {
         asphalt = surfaces.road()
         pasture = surfaces.meadow()
+        loose = surfaces.shoulder()
     }
     seed = 341
     start = 0
@@ -314,6 +322,7 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *L
             list.add_raw(roads,road as ptr)
             core.model_set_shader(road,asphalt)
             core.model_set_shader(earth,pasture)
+            core.model_set_shader(gravel,loose)
         } else if hook != null {
             vkstage.attach(road,hook,rallyhooks.ROAD)
             vkstage.attach(trees,hook,rallyhooks.LEAVES)
