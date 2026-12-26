@@ -31,7 +31,7 @@ struct Rig {
 // works on the GL and Vulkan paths, including nested mirror assemblies.
 collect(r: *Rig, models: ptr) {
     r.azimuth = 3.95
-    r.elevation = 0.27
+    r.elevation = 0.10
     r.distance = 5.2
     r.road_parts = list.new()
     r.rig_parts = list.new()
@@ -81,7 +81,7 @@ orbit(r: *Rig, keys: *Input, time: float) -> Vec3 {
     a = r.azimuth
     if !r.manual { a = a+sin(time*0.16)*0.55 }
     d = cos(r.elevation)*r.distance
-    return core.vec3(sin(a)*d,0.65+sin(r.elevation)*r.distance,cos(a)*d)
+    return core.vec3(sin(a)*d,0.68+sin(r.elevation)*r.distance,cos(a)*d)
 }
 
 // All struts have unit length along local Y.

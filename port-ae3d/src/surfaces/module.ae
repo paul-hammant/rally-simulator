@@ -269,3 +269,27 @@ shoulder() -> Shader {
     }
     return pair(vs,ps)
 }
+
+// A metre grid fades into the walls of the isolated suspension studio.
+workshop() -> Shader {
+    model = zero_mat4()
+    viewProjection = zero_mat4()
+    viewPos = vec3(0.0,0.0,0.0)
+    vs = vertex("studio_space") quote | v: SurfaceVertex | {
+        world = mul(model,vec4(v.position,1.0))
+        p = xyz(world)-vec3(0.0,500.0,0.0)
+        return Canopy { position:mul(viewProjection,world), tex:vec2(p.x,p.z), mist:viewPos.y-500.0, shade:p.y }
+    }
+    ps = fragment("studio_floor") quote | f: Canopy | {
+        x = f.tex.x
+        z = f.tex.y
+        dx = abs(fract(x+0.5)-0.5)
+        dz = abs(fract(z+0.5)-0.5)
+        line = 1.0-smoothstep(0.002,0.014,-max(-dx,-dz))
+        pool = (1.0-smoothstep(2.0,9.0,length_v2(f.tex)))*(1.0-smoothstep(0.0,0.2,f.shade))
+        shadow = 1.0-0.78*exp(-1.6*x*x-0.48*z*z)
+        floorTint = vec3(0.042,0.073,0.093)+vec3(0.026,0.065,0.078)*line*smoothstep(-0.06,0.15,f.mist)*(1.0-smoothstep(2.0,6.0,length_v2(f.tex)))
+        return vec4(mix_v3(vec3(0.009,0.020,0.032),floorTint*shadow,pool),1.0)
+    }
+    return pair(vs,ps)
+}

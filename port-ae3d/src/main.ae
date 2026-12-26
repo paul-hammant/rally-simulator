@@ -377,7 +377,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     if r.view == 4 {
         fov = 34.0
         eye = studio.orbit(&r.rig,keys,r.time)
-        aim = core.vec3(0.0,0.65,0.0)
+        aim = core.vec3(0.0,0.68,0.0)
         pose = core.quat_rotate(0.0,up)
         instruments.update(&r.display,e,car)
     }
@@ -696,6 +696,13 @@ main() {
             }
             r.rig.glass = surround.model as *Model
             frame = group("Suspension test rig") {
+                cube(1.0) { position(0.0,0.56,-1.47) scale3(0.68,0.47,0.16) matte(0.024,0.037,0.043) }
+                for fin in 0..12 {
+                    cube(1.0) { position(0.0,0.36+fin as float*0.036,-1.555) scale3(0.63,0.009,0.014) glossy(0.085,0.12,0.14) }
+                }
+                for rail in 0..2 {
+                    cube(1.0) { position(0.0,0.31+rail as float*0.44,-1.64) scale3(1.14,0.043,0.045) glossy(0.22,0.29,0.33) }
+                }
                 cube(1.0) { position(0.0,0.32,0.08) scale3(0.26,0.13,2.65) matte(0.048,0.058,0.064) }
                 cube(1.0) { position(0.0,1.414,0.73) scale3(1.21,0.045,0.045) glossy(0.18,0.23,0.26) }
                 for j in 0..3 {
@@ -703,6 +710,8 @@ main() {
                 }
                 for sideIndex in 0..2 {
                     side = (sideIndex*2-1) as float
+                    cube(1.0) { position(side*0.55,0.53,-1.64) scale3(0.043,0.46,0.045) glossy(0.22,0.29,0.33) }
+                    cube(1.0) { position(side*0.55,0.82,-1.42) rotate(-16.0,0.0,0.0) scale3(0.045,0.045,0.47) glossy(0.22,0.29,0.33) }
                     cube(1.0) { position(0.36*side,0.30,0.08) scale3(0.065,0.075,3.05) glossy(0.18,0.25,0.28) }
                     cube(1.0) { position(0.36*side,0.52,0.08) scale3(0.045,0.045,3.05) glossy(0.18,0.25,0.28) }
                     cube(1.0) { position(side*0.59,0.90,0.73) scale3(0.044,1.05,0.044) glossy(0.19,0.24,0.27) }
@@ -720,6 +729,7 @@ main() {
                     shaft = cube(1.0) { glossy(0.77,0.83,0.87) }
                     sleeve = cube(1.0) { glossy(0.085,0.13,0.16) }
                     coil = model("art/spring.obj") { glossy(1.0,0.24,0.018) }
+                    if i >= 2 { core.model_set_diffuse(coil.model as *Model,0.04,0.78,0.76) }
                     r.rig.spring[i] = coil.model
                     r.rig.shaft[i] = shaft.model
                     r.rig.sleeve[i] = sleeve.model
@@ -783,16 +793,23 @@ main() {
         r.body = shell.model as *Model
         room = group("Studio") {
             position(0.0,500.0,0.0)
-            cube(1.0) { position(0.0,-0.11,0.0) scale3(23.0,0.10,23.0) matte(0.028,0.049,0.064) }
-            for i in 0..4 {
-                group("Cyclorama") {
-                    rotate(0.0,i as float*90.0,0.0)
-                    cube(1.0) { position(0.0,4.8,-10.0) scale3(20.2,10.0,0.1) matte(0.012,0.025,0.037) }
-                    cube(1.0) { position(0.0,-0.055,-2.45) scale3(4.9,0.006,0.024) matte(0.11,0.37,0.40) }
+            if simple_gl {
+                backdrop = cube(1.0) { position(0.0,7.94,0.0) scale3(30.0,16.0,30.0) matte(0.03,0.05,0.06) }
+                core.model_set_double_sided(backdrop.model as *Model,true)
+                core.model_set_casts_shadow(backdrop.model as *Model,false)
+                core.model_set_shader(backdrop.model as *Model,surfaces.workshop())
+            } else {
+                cube(1.0) { position(0.0,-0.11,0.0) scale3(23.0,0.10,23.0) matte(0.028,0.049,0.064) }
+                for i in 0..4 {
+                    group("Cyclorama") {
+                        rotate(0.0,i as float*90.0,0.0)
+                        cube(1.0) { position(0.0,4.8,-10.0) scale3(20.2,10.0,0.1) matte(0.012,0.025,0.037) }
+                        cube(1.0) { position(0.0,-0.055,-2.45) scale3(4.9,0.006,0.024) matte(0.11,0.37,0.40) }
+                    }
                 }
-            }
-            for i in 0..11 {
-                cube(1.0) { position(0.0,-0.058,(i-5) as float*0.44) scale3(4.88,0.003,0.008) matte(0.088,0.15,0.18) }
+                for i in 0..11 {
+                    cube(1.0) { position(0.0,-0.058,(i-5) as float*0.44) scale3(4.88,0.003,0.008) matte(0.088,0.15,0.18) }
+                }
             }
         }
         r.rig.room = room.model as *Model

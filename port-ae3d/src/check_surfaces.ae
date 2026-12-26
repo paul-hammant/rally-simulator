@@ -19,13 +19,14 @@ binding(source: string, declaration: string) {
 save(name: string, shader: Shader) {
     binding(shader.vertex_source,"mat4 viewProjection")
     binding(shader.vertex_source,"vec3 viewPos")
-    if name != "hills" { binding(shader.fragment_source,"sampler2D textureSampler") }
+    if name != "hills" && name != "workshop" { binding(shader.fragment_source,"sampler2D textureSampler") }
     if file.write("build/${name}.vert",shader.vertex_source) != "" { exit(1) }
     if file.write("build/${name}.frag",shader.fragment_source) != "" { exit(1) }
 }
 
 main() {
     save("hills",surfaces.hills())
+    save("workshop",surfaces.workshop())
     save("shoulder",surfaces.shoulder())
     save("meadow",surfaces.meadow())
     save("verge",surfaces.specimen())
