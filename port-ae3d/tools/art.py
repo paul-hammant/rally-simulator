@@ -242,7 +242,7 @@ if __name__ == '__main__':
     for file in ('driver','cabin'):
         for part, indices, fields in decode(file):
             name = part['name']
-            spacing = dict(body=.017, glove=.007, dash=.022, cage=.021, seat=.026, seal=.018, shell=.038)
+            spacing = dict(body=.017, glove=.007, dash=.022, cage=.009, seat=.026, seal=.004, shell=.038)
             cockpit(name, indices, fields, spacing[name])
             if name == 'glove':
                 cockpit('gauntlet', indices, fields, .005)

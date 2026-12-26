@@ -44,6 +44,7 @@ main() {
     mount.step(&camera,&test_car,0.0,0.06)
     check(camera.x == saved,"camera paused")
     check(fabs(wiper.flow(10.0,250.0)-1.7)<0.00001,"elapsed time and distance drive bead flow")
+    check(fabs(wiper.angle(wiper.clock(0.92))-2.74)<0.00001,"first upper reversal at 0.92 s")
     check(!wiper.touches(0.08*0.08),"spindle does not clear rain")
     check(wiper.touches(0.09*0.09) && wiper.touches(0.66*0.66),"blade contact limits")
     check(!wiper.touches(0.67*0.67),"outside blade tip")

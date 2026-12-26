@@ -36,7 +36,8 @@ draw(ui: *Hud, time: float, cam: *Camera, center: Vec3, pose: Quat, lens: *GpuSh
         up:core.mat4_mul_v4(vp,core.vec4(up.x,up.y,up.z,0.0)),
         half_w:hud.screen_width(ui)*0.5, half_h:h*0.5
     }
-    blade = wiper.angle(time)
+    stroke = wiper.clock(time)
+    blade = wiper.angle(stroke)
     if lens != null {
         mode = 0.0
         if drops_only { mode = 1.0 }
@@ -46,7 +47,7 @@ draw(ui: *Hud, time: float, cam: *Camera, center: Vec3, pose: Quat, lens: *GpuSh
         _o = gpu.set_vec3(lens,"origin",g.origin.x,g.origin.y,g.origin.w)
         _a = gpu.set_vec3(lens,"across",g.across.x,g.across.y,g.across.w)
         _u = gpu.set_vec3(lens,"up",g.up.x,g.up.y,g.up.w)
-        _t = gpu.set_float(lens,"seconds",time)
+        _t = gpu.set_float(lens,"seconds",stroke)
         _s = gpu.set_float(lens,"pivotY",wiper.Y)
     } else {
         shade = hud.style(hud.rgba(0.19,0.28,0.32,0.38))
@@ -68,7 +69,7 @@ draw(ui: *Hud, time: float, cam: *Camera, center: Vec3, pose: Quat, lens: *GpuSh
             age = time*0.93 + (i*109 % 467) as float/467.0
             age = (age-floor(age))/0.93
             edge = 0.60-0.21*y
-            if y < 0.77 && x > -edge && x < edge && (!wiper.touches(dx*dx+dy*dy) || !wiper.cleared(a,time,blade,age)) {
+            if y < 0.77 && x > -edge && x < edge && (!wiper.touches(dx*dx+dy*dy) || !wiper.cleared(a,stroke,blade,age)) {
                 p = project(&g,x,y)
                 if p.w > 0.05 {
                     size = (0.75 + age*2.2)*h/720.0

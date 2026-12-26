@@ -13,6 +13,9 @@ touches(radius_squared: float) -> bool {
 const HALF_PERIOD = 1.15
 const PI = 3.141592653589793
 
+// The browser starts one tenth of a cycle into the first stroke.
+clock(seconds: float) -> float { return seconds+0.2*HALF_PERIOD }
+
 angle(time: float) -> float {
     return 1.475-1.265*cos(time*PI/HALF_PERIOD)
 }

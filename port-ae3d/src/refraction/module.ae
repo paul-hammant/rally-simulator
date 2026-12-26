@@ -46,17 +46,17 @@ rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivo
             // bands break up the reflected light as the film drains.
             ridges = sin(reach*1130.0+2.1*sin(reach*217.0))+0.55*sin(reach*361.0)
             arc = smoothstep(0.26,1.45,ridges)
-            smear = fade*arc*(0.13+0.87*exp(-2.2*elapsed))
+            smear = fade*arc*(0.22+0.78*exp(-1.65*elapsed))
             film = fade*exp(-5.0*elapsed)
             shift = vec2(wx*0.0026,wy*0.0046*vertical)*(smear/reach)
             blur = vec2(-wy*0.0028,wx*0.0050*vertical)*((film+0.52*smear)/reach)
             nearSample = rgb(texture(screen,uv+shift+blur))
             farSample = rgb(texture(screen,uv+shift-blur))
-            veil = film*0.026+smear*0.065
+            veil = film*0.032+smear*0.102
             wetPixel = vec4(rgb(clearPixel)*0.30+(nearSample+farSample)*0.35+vec3(0.82,0.94,1.0)*veil,1.0)
         }
         if dropsOnly>0.5 {
-            trail = abs(wetPixel.y-clearPixel.y)*0.65
+            trail = abs(wetPixel.y-clearPixel.y)*1.25
             wetPixel = vec4(vec3(0.003,0.008,0.012)+vec3(0.30,0.95,0.92)*trail,1.0)
         }
         // Outside the rubber's reach, water moves along rays starting
@@ -67,13 +67,13 @@ rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivo
             radiusOut = sqrt(ax*ax+ay*ay)
             angleOut = atan2(ax,ay)*0.80
             wind = min(1.0,abs(speed)/25.0)
-            lane = angleOut/0.0085
+            lane = angleOut/0.0068
             seed = fract(sin(floor(lane)*13.19+17.0)*7391.0)
             wave = sin(radiusOut*38.0+seed*40.0)
             crossLane = fract(lane)-0.5+0.16*wave
             lengthwise = fract(radiusOut*(2.2+3.0*seed)-flow*(1.2+2.0*seed)+seed*9.0)
             tail = smoothstep(0.35,0.92,lengthwise)*(1.0-smoothstep(0.94,1.0,lengthwise))
-            run = tail*(1.0-smoothstep(0.02,0.18,abs(crossLane)))*wind*smoothstep(0.57,0.78,seed)
+            run = tail*(1.0-smoothstep(0.02,0.18,abs(crossLane)))*wind*smoothstep(0.42,0.69,seed)
             // Vary the drift rate between neighbouring lanes.
             band = floor(angleOut/0.018)
             drift = 0.175+0.175*fract(sin(band*19.7)*917.0)
@@ -86,12 +86,12 @@ rain(screen: Texture, origin: vec3, across: vec3, up: vec3, seconds: float, pivo
             shape = (acrossDrop*acrossDrop+alongDrop*alongDrop)/(width*width)
             if shape < 1.0 || run > 0.01 {
                 if dropsOnly>0.5 {
-                    alpha = run*0.82
+                    alpha = run*0.94
                     if shape < 1.0 { alpha = 0.40+0.60*smoothstep(0.2,1.0,shape) }
                     return vec4(rgb(wetPixel)+vec3(0.30,0.95,0.92)*alpha,1.0)
                 }
                 offset = vec2(ay,-ax*vertical)*(crossLane*run*0.07)
-                shine = run*0.14
+                shine = run*0.17
                 if shape < 1.0 {
                     offset = vec2(ay*acrossDrop+ax*alongDrop,(ay*alongDrop-ax*acrossDrop)*vertical)*0.13
                     shine = 0.46*smoothstep(0.35,0.90,alongDrop/width)-0.09*shape

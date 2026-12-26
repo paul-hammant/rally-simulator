@@ -43,7 +43,7 @@ update(w: *Wake, car: *Vehicle, track: *Track, time: float, exterior: bool) {
     m.visible = exterior && car.vx > 2.0
     if !m.visible { return }
     speed = stage.clamp((car.vx-2.0)/20.0,0.0,1.0)
-    core.model_set_alpha(m,0.135*speed)
+    core.model_set_alpha(m,0.095*speed)
     sx = sin(car.yaw)
     cz = cos(car.yaw)
     for i in 0..COUNT {
@@ -52,7 +52,7 @@ update(w: *Wake, car: *Vehicle, track: *Track, time: float, exterior: bool) {
         phase = time*1.8+((i*67)%241) as float/241.0
         age = (phase-floor(phase))*0.55
         back = 1.57+age*car.vx*(0.35+0.45*noise)
-        across = side*(0.76+age*(((i*97)%257) as float/257.0*4.0-1.50))+age*car.vy
+        across = side*(0.76+age*(((i*97)%257) as float/257.0*4.8-1.12))+age*car.vy
         x = car.x+sx*back+cz*across
         z = car.z+cz*back-sx*across
         rise = age*((1.1+speed*(0.6+((i*59)%263) as float/263.0*2.2))-4.905*age)

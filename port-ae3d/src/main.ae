@@ -284,12 +284,12 @@ update(state: ptr, go: *GameObject, delta: float) {
     }
     core.model_set_position(r.body,center.x,center.y,center.z)
     core.model_set_rotation(r.body,pose)
-    brightness = 0.32
+    brightness = 0.17
     if car.brake > 0.04 && car.vx >= -0.5 { brightness = 3.5 }
     for i in 0..6 {
         core.model_set_emissive(r.lamps[i] as *Model,1.0,0.014,0.003,brightness)
     }
-    core.model_set_rotation(r.blade,core.quat_rotate(wiper.angle(r.time),core.vec3(0.0,0.0,1.0)))
+    core.model_set_rotation(r.blade,core.quat_rotate(wiper.angle(wiper.clock(r.time)),core.vec3(0.0,0.0,1.0)))
     wheel_angle = stage.clamp(car.steer*4.2,-1.75,1.75)+r.motion.vibration
     core.model_set_rotation(r.steering,core.quat_rotate(wheel_angle,core.vec3(0.0,0.0,1.0)))
     if r.grove != null {
@@ -419,7 +419,7 @@ update(state: ptr, go: *GameObject, delta: float) {
     }
     synth.set(r.tyres,"surface",cutoff)
     synth.set(r.tyres,"slip",tyreGain)
-    sweep = sin(r.time*wiper.PI/wiper.HALF_PERIOD)
+    sweep = sin(wiper.clock(r.time)*wiper.PI/wiper.HALF_PERIOD)
     if sweep < 0.0 { sweep = -sweep }
     audio.set_volume(r.wind,volume*0.35*core.clampf(car.vx/40.0,0.0,1.0))
     audio.set_volume(r.bladeSound,volume*0.38*sweep*sweep*sweep)
@@ -554,12 +554,24 @@ main() {
             trim = group("Exterior fittings") {
                 cube(1.0) { position(0.0,1.46,0.27) scale3(1.32,0.07,1.33) glossy(0.03,0.085,0.105) }
                 cube(1.0) { position(0.0,1.426,0.27) scale3(1.31,0.02,1.32) matte(0.04,0.045,0.05) }
-                cube(1.0) { position(0.0,1.19,1.18) rotate(-45.0,0.0,0.0) scale3(1.31,0.73,0.024) glossy(0.012,0.023,0.032) }
+                cube(1.0) { position(0.0,1.19,1.18) rotate(-45.0,0.0,0.0) scale3(1.31,0.73,0.024) glossy(0.044,0.063,0.075) }
+                group("Rear demister") {
+                    position(0.0,1.19,1.18)
+                    rotate(-45.0,0.0,0.0)
+                    for strip in 0..9 {
+                        cube(1.0) { position(0.0,(strip-4) as float*0.066,0.014) scale3(1.23,0.004,0.002) matte(0.11,0.091,0.066) }
+                    }
+                }
                 cube(1.0) { position(0.0,1.545,1.12) rotate(-6.0,0.0,0.0) scale3(1.22,0.032,0.25) glossy(0.03,0.085,0.105) }
                 cube(1.0) { position(0.0,0.405,1.795) scale3(1.36,0.16,0.12) matte(0.025,0.03,0.04) }
                 cube(1.0) { position(0.0,0.29,1.68) scale3(1.06,0.11,0.30) matte(0.025,0.03,0.04) }
                 cube(1.0) { position(0.0,0.65,1.81) scale3(0.34,0.18,0.025) matte(0.96,0.94,0.86) }
                 cube(1.0) { position(0.0,0.58,1.826) scale3(0.29,0.016,0.005) matte(0.95,0.18,0.01) }
+                group("Exhaust outlet") {
+                    position(0.42,0.327,1.89)
+                    sphere(1.0,24,12) { scale3(0.068,0.068,0.075) glossy(0.50,0.51,0.52) }
+                    sphere(1.0,24,12) { position(0.0,0.0,0.047) scale3(0.055,0.055,0.040) matte(0.003,0.003,0.003) }
+                }
                 for i in 0..5 {
                     cube(1.0) { position((i-2) as float*0.16,0.26,1.74) scale3(0.012,0.11,0.26) matte(0.02,0.02,0.02) }
                 }
@@ -572,11 +584,11 @@ main() {
                     cube(1.0) { position(side*0.48,1.44,1.07) rotate(-37.0,0.0,0.0) scale3(0.04,0.25,0.084) matte(0.03,0.04,0.055) }
                     cube(1.0) { position(side*0.21,1.497,0.27) scale3(0.18,0.008,1.33) glossy(0.76,0.76,0.74) }
                     cube(1.0) { position(side*0.35,1.497,0.27) scale3(0.06,0.008,1.33) glossy(0.86,0.20,0.015) }
-                    cube(1.0) { position(side*0.54,0.66,1.8) scale3(0.46,0.17,0.046) matte(0.05,0.02,0.02) }
+                    cube(1.0) { position(side*0.54,0.66,1.8) scale3(0.393,0.165,0.046) glossy(0.23,0.004,0.006) }
                     for j in 0..3 {
                         lamp = cube(1.0) {
                             position(side*0.54,0.61+j as float*0.05,1.825)
-                            scale3(0.4,0.03,0.012)
+                            scale3(0.38,0.049,0.016)
                             matte(0.19,0.003,0.001)
                         }
                         r.lamps[3*i+j] = lamp.model
