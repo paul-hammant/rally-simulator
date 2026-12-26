@@ -323,11 +323,12 @@ update(state: ptr, go: *GameObject, delta: float) {
 
     cam = engine.camera(e)
     eye = core.vec3(-0.385,1.195,0.035)
-    aim = core.vec3(-0.36,-0.02,-8.0)
+    aim = core.vec3(-0.385,-0.184,-8.0)
     fov = 60.0
     if r.view == 1 || r.view == 5 {
         eye = core.vec3(0.1,1.205,0.525)
-        aim = core.vec3(-1.63,0.73,-7.4)
+        // Original 0.160 rad left, 0.138 rad down from the shoulder.
+        aim = core.vec3(-1.179,0.090,-7.4)
         fov = 49.0
     }
     // Explicit model visibility works on both GL and Vulkan.
@@ -621,7 +622,37 @@ main() {
             }
             r.driver = driver.model as *Model
             core.model_set_casts_shadow(driver.model as *Model,false)
-            cube(1.0) { position(0.0,0.73,-0.65) scale3(1.4,0.23,0.46) matte(0.028,0.029,0.031) }
+            console = group("Dash fittings") {
+                position(0.0,0.0,-0.483)
+                group("Ignition panel") {
+                    position(0.038,0.735,0.113)
+                    cube(1.0) { scale3(0.181,0.184,0.019) matte(0.083,0.093,0.108) }
+                    cube(1.0) { position(0.0,0.0,0.010) scale3(0.171,0.175,0.004) glossy(0.043,0.048,0.054) }
+                    for i in 0..3 {
+                        x = (i-1) as float*0.056
+                        cube(1.0) { position(x,0.066,0.013) scale3(0.019,0.003,0.002) matte(0.74,0.76,0.72) }
+                        sphere(1.0,12,8) { position(x,0.036,0.015) scale3(0.019,0.019,0.006) glossy(0.26,0.28,0.29) }
+                        for j in 0..2 {
+                            cube(1.0) { position(x,(j-1) as float*0.04-0.012,0.015) scale3(0.032,0.027,0.010) matte(0.011,0.015,0.019) }
+                            cube(1.0) { position(x,(j-1) as float*0.04-0.012,0.022) scale3(0.014,0.004,0.003) matte(0.18,0.54,0.46) }
+                        }
+                    }
+                    sphere(0.015,16,8) { position(0.056,0.036,0.018) glossy(0.82,0.014,0.005) }
+                    sphere(0.016,16,8) { position(0.0,0.036,0.018) matte(0.006,0.008,0.009) }
+                    cube(1.0) { position(-0.056,0.041,0.022) rotate(-25.0,0.0,0.0) scale3(0.006,0.021,0.008) glossy(0.58,0.61,0.64) }
+                }
+                for i in 0..2 {
+                    x = 0.28+0.063*i as float
+                    sphere(0.014,12,8) { position(x,0.773,0.0) glossy(0.11,0.12,0.13) }
+                    cube(1.0) { position(x,0.773,0.021) scale3(0.016,0.016,0.041) glossy(0.19,0.20,0.21) }
+                    cube(1.0) { position(x+0.01,0.702,0.05) rotate(-9.0,0.0,8.0) scale3(0.008,0.15,0.008) matte(0.013,0.014,0.016) }
+                }
+                cube(1.0) { position(0.525,0.74,-0.010) scale3(0.125,0.068,0.016) matte(0.004,0.006,0.009) }
+                for j in 0..6 {
+                    cube(1.0) { position(0.525,0.715+j as float*0.01,0.0) scale3(0.116,0.0035,0.008) matte(0.066,0.073,0.078) }
+                }
+            }
+            r.rig.console = console.model as *Model
             // Glass-local X runs across the car, Y up the raked pane.
             // Negative Z is outside. The fixed spindle sits in the scuttle.
             surround = group("Windscreen frame") {

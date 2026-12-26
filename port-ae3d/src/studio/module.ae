@@ -11,6 +11,7 @@ struct Rig {
     room: *Model
     trim: *Model
     glass: *Model
+    console: *Model
     spring: ptr[4]
     shaft: ptr[4]
     sleeve: ptr[4]
@@ -38,7 +39,7 @@ collect(r: *Rig, models: ptr) {
         m = list.get_raw(models,i) as *Model
         ancestor = m
         while ancestor != null {
-            if ancestor == r.trim || ancestor == r.glass {
+            if ancestor == r.console || ancestor == r.trim || ancestor == r.glass {
                 list.add_raw(r.road_parts,m as ptr)
                 break
             }

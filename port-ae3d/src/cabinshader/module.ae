@@ -201,7 +201,7 @@ lighting() -> Shader {
             fresnel = pow(clamp(1.0-f.coating.z,0.0,1.0),5.0)
             env = woods(f.reflected,sideGlass.z)
             haze = mix_v3(env,vec3(0.31,0.37,0.41),0.46)
-            paint = albedo*f.light*0.89+haze*(0.045+0.24*fresnel)
+            paint = albedo*f.light*0.52+haze*(0.062+0.29*fresnel)
             glass = vec3(0.003,0.004,0.005)+env*mix_v3(vec3(0.34,0.37,0.38),splat3(1.0),fresnel)
             return vec4(mix_v3(paint,glass,smoothstep(0.42,0.58,f.coating.y)),1.0)
         }
@@ -216,7 +216,9 @@ lighting() -> Shader {
         if kind == 1 {
             if f.tex.y > 1.5 { return vec4(vec3(0.047,0.051,0.057)*f.light+splat3(0.22*f.shine),1.0) }
             luma = dot(albedo,vec3(0.3,0.6,0.1))
-            return vec4(mix_v3(splat3(luma),albedo,0.6)*f.light*0.52+splat3(0.4*f.shine),1.0)
+            weave = 0.97+0.03*sin(f.tex.x*1480.0)*sin(f.tex.y*1270.0)
+            leather = mix_v3(splat3(luma),albedo,0.48)*0.26+splat3(0.057)
+            return vec4(leather*f.light*weave+splat3(0.64*f.shine),1.0)
         }
         return vec4(albedo*f.light+splat3(f.shine),1.0)
     }
