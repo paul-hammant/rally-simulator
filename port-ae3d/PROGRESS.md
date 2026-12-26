@@ -141,3 +141,9 @@ After camera culling and the exterior lighting and road changes, the optimized 6
 A paired High test compared the original material and [quoted tyre mist](shots/chase-mist.png) in the same optimized executable. In separate 420-frame chase runs the averages after startup were 31.5 and 37.0 FPS respectively. The lighter shader retains the same 240 spray particles and their ballistic motion. The benchmark uses elapsed time for driving, so faster runs cover less road in a fixed frame count.
 
 Final check with `RALLY_QUALITY=2 AE3D_FRAMES=600 ./profile.sh` on virgl. The cockpit averaged 34.9 FPS (30–38) and chase 37.5 (37–39) after the first interval in each view. Startup measured 26 and 28 FPS respectively. Physics stayed at 239–241 ticks/s. These are one-second samples in short runs on this host, not minimum instantaneous frame rates or whole-lap guarantees.
+
+## Five-view visual pass
+
+The [matched comparison](visual/README.md) now covers the revised clearings and skyline, cockpit controls, gravel shoulders, rear spray, wiper timing and suspension studio. The original native captures remain in `31cf472`.
+
+With Aether 0.1025.0 and Ae3D 42be86e1 on virgl, two High runs of 360 frames measured 2 FPS in the first cockpit interval and 13 FPS in the first chase interval. The next eight intervals averaged 42.0 FPS in the cockpit and 40.4 FPS in chase. Physics held at 239–241 ticks/s. These short runs show a startup hitch and cover only the opening section of the stage.

@@ -2,13 +2,15 @@
 
 Open [index.html](index.html) locally in a browser. Select a camera and drag the divider, or use the buttons to see either renderer at full width. The slider also takes arrow keys.
 
-## Findings in priority order
+## What changed since the first comparison
 
-1. **Restore the clearings and distant hills.** Both the opening bend and the 544 m chase shot lose the view into the distance. The browser uses `openAt` in [game.js](../../game.js) to move the forest edge from 7.2 m to as far as 57.2 m. [The port](../src/forest/module.ae) places tall trees in four rows starting at 5.6 m, with a random offset. Match the placement rule, horizon, wire fence and undergrowth first. Check collision positions as well as visible trunks. The chase frame shows hard horizontal cutoffs beneath some distant trees. Inspect terrain coverage and fog at that bend before attributing this to a particular shader.
-2. **Match cockpit framing, then restore detail.** Behind the driver, the native wheel sits lower, the helmet fills more of the left edge and the lower dashboard lacks the original switches, vent and cables. The browser points the camera down by about 7.9° and left by 9.2°. The native eye-to-target vector gives about 3.4° down and 12.3° left before motion. Adjust framing before deciding how much geometry to add. The pale gloves have conspicuous black patches and the native suit and helmet lack the original fabric and lacquer detail.
-3. **Blend the road into the verge.** The native surface has a strong straight edge, broad silver highlights and a narrow dark shoulder. The browser has irregular gravel, cracks, ochre run-off and distinct pools. Match the edge mask and distribution of wet patches before tuning reflection brightness.
-4. **Refine the rear and the glass.** The car outline, centre stripe and number agree closely. The native lamp bars, black rear window, missing exhaust detail and concentrated white spray stand out. Compare curved wipe streaks after aligning the phase. The browser starts at 0.1 of a 2.3-second cycle and the native blade starts at zero. A still frame cannot establish the relative clearing time.
-5. **Match studio lighting and orbit.** The initial elevation is 0.10 radians in the browser and 0.27 in the port. The port has a prominent dark dash block, flatter wheels and a hard end to the studio floor. The browser has a softer backdrop and contrasting front and rear springs.
+The original native captures are in commit `31cf472`. The browser images are unchanged.
+
+1. [Forest placement](../src/forest/module.ae) now opens up at bends. Compare the wire fence and layers of hills. The native meadow is smoother and the haze is paler.
+2. The camera behind the driver now looks farther down at the switches, vent and cables. The gloves still have less fabric detail.
+3. [Road and shoulder shaders](../src/surfaces/module.ae) break up the asphalt edge with gravel and vary the highlights across wet patches. The two renderers still distribute reflections differently.
+4. Look for the rear demister, exhaust rim and broader spray. The blade now starts 0.23 seconds into its 2.3-second cycle. The last pair isolates the shape of the sweep and the water left behind.
+5. The initial studio elevation is now 0.10 radians. The rear springs are teal, the console is hidden and the OpenGL floor grid fades into the backdrop.
 
 ## What matches
 
