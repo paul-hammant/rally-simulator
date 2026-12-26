@@ -61,6 +61,7 @@ struct Rally {
     roads: ptr
     patches: ptr
     grove: *Grove
+    ridges: *Model
     reflections: bool
     lens: *GpuShader
     lensProgram: *QuotedSpirv
@@ -270,6 +271,10 @@ update(state: ptr, go: *GameObject, delta: float) {
         }
     }
     studio.select_view(&r.rig,r.view == 4)
+    if r.ridges != null {
+        r.ridges.visible = !r.rig.active
+        core.model_set_position(r.ridges,center.x,center.y+1.2,center.z)
+    }
     r.streaks.visible = !r.rig.active && r.trial.variant != bench.NO_RAIN
     if r.rig.active {
         // Isolate the rig above the stage, retaining actual body roll and travel.
@@ -511,6 +516,7 @@ main() {
     vk = core.text(os.getenv("AE3D_API")) == "vulkan" && core.env_int("RALLY_SHADERS",1) == 1
     if vk { r.hooks = rallyhooks.stage_hooks() }
     if simple_gl {
+        r.ridges = forest.horizon(e)
         r.grove = scenery.build(e,&r.track)
         r.reflections = core.env_int("RALLY_SSR",1) == 1
         engine.quality_ssr(preset,r.reflections)

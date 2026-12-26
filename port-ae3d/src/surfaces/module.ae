@@ -197,3 +197,43 @@ mist() -> Shader {
     }
     return pair(vs,ps)
 }
+
+struct Skyline {
+    position: vec4
+    tint: vec2
+}
+
+// The distant ridges rotate with the landscape but have no nearby parallax.
+hills() -> Shader {
+    viewProjection = zero_mat4()
+    viewPos = vec3(0.0,0.0,0.0)
+    vs = vertex("ridge") quote | v: SurfaceVertex | {
+        clip = mul(viewProjection,vec4(viewPos+v.position,1.0))
+        return Skyline { position:vec4(vec3(clip.x,clip.y,clip.w*(0.99994+0.00005*v.uv.x)),clip.w), tint:v.uv }
+    }
+    ps = fragment("ridge_haze") quote | f: Skyline | {
+        colour = mix_v3(vec3(0.19,0.25,0.21),vec3(0.80,0.86,0.88),f.tint.x)
+        return vec4(colour*f.tint.y,1.0)
+    }
+    return pair(vs,ps)
+}
+
+// Carry distance and lateral offset to the ground fragment so the far
+// bank fades into the same mist as the fir cards.
+meadow() -> Shader {
+    viewProjection = zero_mat4()
+    viewPos = vec3(0.0,0.0,0.0)
+    textureSampler = Texture {image:null}
+    vs = vertex("meadow") quote | v: SurfaceVertex | {
+        d = length_v3(viewPos-v.position)
+        return Canopy { position:mul(viewProjection,vec4(v.position,1.0)), tex:v.uv,
+            mist:smoothstep(8.0,98.0,d), shade:0.84+0.16*sin(v.position.x*0.37+v.position.z*0.21) }
+    }
+    ps = fragment("meadow_grass") quote | f: Canopy | {
+        cover = rgb(texture(textureSampler,f.tex))
+        field = smoothstep(3.0,10.0,abs(f.tex.x))
+        grass = mix_v3(cover*vec3(0.43,0.57,0.25),vec3(0.17,0.19,0.073),0.24+field*0.54)
+        return vec4(mix_v3(grass*f.shade,vec3(0.36,0.42,0.42),f.mist),1.0)
+    }
+    return pair(vs,ps)
+}

@@ -18,8 +18,8 @@ extern cos(x: float) -> float
 extern fabs(x: float) -> float
 
 const ROAD: float[5] = [-2.75,-1.4,0.0,1.4,2.75]
-const BANK: float[7] = [3.55,4.4,6.0,8.0,15.0,30.0,52.0]
-const ROWS: float[4] = [5.6,10.0,17.0,27.0]
+const BANK: float[9] = [3.55,4.4,6.0,8.0,15.0,30.0,46.0,62.0,82.0]
+const ROWS: float[4] = [0.0,6.0,16.0,31.0]
 const CHUNK = 96
 
 point(t: *Track, at: int, d: float) -> Vec3 {
@@ -175,7 +175,19 @@ board(m: *Model, p: Vec3, side: Vec3, w: float, lo: float, hi: float) {
 roadside(t: *Track, i: int, side: float, posts: *Model, bands: *Model, fence: *Model) {
     across = core.vec3(-t.tz[i],0.0,t.tx[i])
     along = core.vec3(t.tx[i],0.0,t.tz[i])
-    if i%19 == 0 {
+    if side < 0.0 && i%3 == 0 && stage.noise(i as float/130.0,77.0)>0.50 {
+        a = point(t,i,-5.7)
+        b = point(t,i+3,-5.7)
+        board(posts,a,across,0.055,-0.10,1.22)
+        for strand in 0..3 {
+            lift = core.vec3(0.0,0.40+strand as float*0.32,0.0)
+            wire = core.vec3(0.0,0.013,0.0)
+            start = core.v3_add(a,lift)
+            end = core.v3_add(b,lift)
+            quad(posts,start,end,core.v3_add(end,wire),core.v3_add(start,wire),across)
+        }
+    }
+    if i%27 == 0 && (fabs(t.k[i])>=0.006 || i%81 == 0) && t.k[i]*side >= 0.0 {
         p = point(t,i,3.25*side)
         board(posts,p,across,0.065,-0.1,0.88)
         board(bands,core.v3_sub(p,core.v3_mul(along,0.01)),across,0.066,0.63,0.81)
@@ -215,8 +227,10 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *L
     bands = core.model_new()
     fence = core.model_new()
     asphalt = Shader {}
+    pasture = Shader {}
     if simple_gl {
         asphalt = surfaces.road()
+        pasture = surfaces.meadow()
     }
     seed = 341
     start = 0
@@ -244,11 +258,15 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *L
                 side = (k*2-1) as float
                 if k == 0 { strip(gravel,t,i,-3.55,-stage.HALF,2.0) }
                 else { strip(gravel,t,i,stage.HALF,3.55,2.0) }
-                for j in 0..6 {
+                for j in 0..8 {
                     if k == 0 { strip(earth,t,i,-BANK[j+1],-BANK[j],4.0) }
                     else { strip(earth,t,i,BANK[j],BANK[j+1],4.0) }
                 }
                 roadside(t,i,side,posts,bands,fence)
+                sample = i
+                if k == 0 { sample = sample+900 }
+                opening = stage.smooth(0.44,0.58,stage.noise(sample as float*t.ds/70.0+3.0,11.0))
+                edge = 7.2+50.0*opening
                 for j in 0..2 {
                     seed = seed*16807%65521
                     f = seed as float/65521.0
@@ -262,9 +280,9 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *L
                 // its density never moves a collidable trunk.
                 if i%2 == k {
                     f = ((i*293+k*73)%541) as float/541.0
-                    p = point(t,i,side*(5.85+f*5.2))
+                    p = point(t,i,side*(5.85+f*5.2+opening*(2.0+f*27.0)))
                     if fabs(stage.project(t,p.x,p.z,i).lat) > 5.0 {
-                        h = 2.5+f*4.1
+                        h = 2.5+f*4.1+opening*f*4.2
                         if simple_gl { scenery.add(grove,p,scenery.YOUNG,h/6.0,f*6.28) }
                         else { soft_plant(young,p,f*6.28,0.40*h,h) }
                     }
@@ -273,8 +291,10 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *L
                     for j in 0..4 {
                         seed = seed*16807%65521
                         f = seed as float/65521.0
-                        p = point(t,i,side*ROWS[j]*(1.0+0.5*f))
-                        if fabs(stage.project(t,p.x,p.z,i).lat) > 5.0 {
+                        distance = edge+ROWS[j]+f*(4.0+3.0*j as float)
+                        if distance > 62.0 { continue }
+                        p = point(t,i,side*distance)
+                        if fabs(fabs(stage.project(t,p.x,p.z,i).lat)-distance) < 1.2 {
                             h = 8.0+f*15.0
                             stage.tree(t,p.x,p.z,h*0.015)
                             if simple_gl { scenery.add(grove,p,scenery.PINE,h/14.5,f*6.28) }
@@ -293,6 +313,7 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *L
         if simple_gl {
             list.add_raw(roads,road as ptr)
             core.model_set_shader(road,asphalt)
+            core.model_set_shader(earth,pasture)
         } else if hook != null {
             vkstage.attach(road,hook,rallyhooks.ROAD)
             vkstage.attach(trees,hook,rallyhooks.LEAVES)
@@ -317,4 +338,35 @@ build(e: *Engine, t: *Track, simple_gl: bool, roads: ptr, patches: ptr, hook: *L
     finish(e,posts,"Guide posts")
     finish(e,bands,"Chevrons")
     finish(e,fence,"Rail","bark")
+}
+
+// Build three continuous silhouettes. Sample the unit circle to avoid a
+// discontinuity when the camera crosses the north bearing.
+horizon(e: *Engine) -> *Model {
+    m = core.model_new()
+    for layer in 0..4 {
+        f = layer as float
+        for i in 0..769 {
+            a = stage.TAU*(i%768) as float/768.0
+            x = cos(a)
+            z = sin(a)
+            ridge = stage.noise(x*(2.0+f)+4.0+9.0*f,z*(2.0+f)+7.0+3.0*f)
+            fine = stage.noise(x*22.0+17.0*f,z*22.0)
+            top = (0.085+0.061*f)*(0.40+0.80*ridge)+0.024*fine+0.006*stage.hash2(i%768,layer)
+            if layer == 3 { top = 1.4 }
+            n = core.vec3(-x,0.0,-z)
+            tint = 0.16+0.27*f
+            j = core.mesh_push_vertex(m.mesh,core.vec3(x,-0.42,z),tint,1.15,n)
+            core.mesh_push_vertex(m.mesh,core.vec3(x,top,z),tint,0.86+fine*0.12,n)
+            if i>0 {
+                core.mesh_push_triangle(m.mesh,j-2,j-1,j)
+                core.mesh_push_triangle(m.mesh,j-1,j+1,j)
+            }
+        }
+    }
+    core.model_set_casts_shadow(m,false)
+    core.model_set_double_sided(m,true)
+    core.model_set_shader(m,surfaces.hills())
+    finish(e,m,"Distant ridges")
+    return m
 }
